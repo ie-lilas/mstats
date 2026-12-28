@@ -20,8 +20,8 @@
 /* Begin PBXBuildFile section */
 		53A71000000000000000003B /* mstats.icon in Resources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000020 /* mstats/mstats.icon */; };
 		53A71000000000000000003C /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000032 /* LICENSE */; };
-		53A71000000000000000003E /* local.macstat.FanHelper in Embed Fan Helper */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000034 /* local.macstat.FanHelper */; };
-		53A710000000000000000040 /* local.macstat.FanHelper.plist in Embed Launch Daemon */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000027 /* FanHelper/local.macstat.FanHelper.plist */; };
+		53A71000000000000000003E /* io.github.ie-lilas.mstats.FanHelper in Embed Fan Helper */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000034 /* io.github.ie-lilas.mstats.FanHelper */; };
+		53A710000000000000000040 /* io.github.ie-lilas.mstats.FanHelper.plist in Embed Launch Daemon */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000027 /* FanHelper/io.github.ie-lilas.mstats.FanHelper.plist */; };
 		53A710000000000000000042 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000001D /* mstats/App.swift */; };
 		53A710000000000000000043 /* FanControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000001E /* mstats/FanControl.swift */; };
 		53A710000000000000000045 /* CPU.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000005 /* mstats/Monitoring/CPU.swift */; };
@@ -104,7 +104,7 @@
 			dstSubfolderSpec = 1;
 			name = "Embed Fan Helper";
 			files = (
-				53A71000000000000000003E /* local.macstat.FanHelper in Embed Fan Helper */,
+				53A71000000000000000003E /* io.github.ie-lilas.mstats.FanHelper in Embed Fan Helper */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -114,7 +114,7 @@
 			dstSubfolderSpec = 1;
 			name = "Embed Launch Daemon";
 			files = (
-				53A710000000000000000040 /* local.macstat.FanHelper.plist in Embed Launch Daemon */,
+				53A710000000000000000040 /* io.github.ie-lilas.mstats.FanHelper.plist in Embed Launch Daemon */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -142,7 +142,7 @@
 		53A710000000000000000020 /* mstats/mstats.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = mstats.icon; sourceTree = "<group>"; };
 		53A710000000000000000021 /* mstats/StatusModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusModel.swift; sourceTree = "<group>"; };
 		53A710000000000000000023 /* Shared/FanService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FanService.swift; sourceTree = "<group>"; };
-		53A710000000000000000027 /* FanHelper/local.macstat.FanHelper.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = local.macstat.FanHelper.plist; sourceTree = "<group>"; };
+		53A710000000000000000027 /* FanHelper/io.github.ie-lilas.mstats.FanHelper.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = io.github.ie-lilas.mstats.FanHelper.plist; sourceTree = "<group>"; };
 		53A710000000000000000028 /* FanHelper/main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		53A71000000000000000002B /* Tests/FanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FanTests.swift; sourceTree = "<group>"; };
 		53A71000000000000000002C /* Tests/MonitoringTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonitoringTests.swift; sourceTree = "<group>"; };
@@ -151,7 +151,7 @@
 		53A710000000000000000031 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		53A710000000000000000032 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
 		53A710000000000000000033 /* mstats.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = mstats.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		53A710000000000000000034 /* local.macstat.FanHelper */ = {isa = PBXFileReference; explicitFileType = compiled.mach-o.executable; includeInIndex = 0; path = local.macstat.FanHelper; sourceTree = BUILT_PRODUCTS_DIR; };
+		53A710000000000000000034 /* io.github.ie-lilas.mstats.FanHelper */ = {isa = PBXFileReference; explicitFileType = compiled.mach-o.executable; includeInIndex = 0; path = io.github.ie-lilas.mstats.FanHelper; sourceTree = BUILT_PRODUCTS_DIR; };
 		53A710000000000000000035 /* mstatsTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = mstatsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		53A7100000000000000000A5 /* Backend */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Backend; sourceTree = "<group>"; };
 		53A7100000000000000000A6 /* libmstats_core.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; path = libmstats_core.a; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -232,7 +232,7 @@
 		};
 		53A710000000000000000029 /* FanHelper */ = {isa = PBXGroup;
 			children = (
-				53A710000000000000000027 /* FanHelper/local.macstat.FanHelper.plist */,
+				53A710000000000000000027 /* FanHelper/io.github.ie-lilas.mstats.FanHelper.plist */,
 				53A710000000000000000028 /* FanHelper/main.swift */,
 			);
 			path = FanHelper;
@@ -251,7 +251,7 @@
 		53A710000000000000000036 /* Products */ = {isa = PBXGroup;
 			children = (
 				53A710000000000000000033 /* mstats.app */,
-				53A710000000000000000034 /* local.macstat.FanHelper */,
+				53A710000000000000000034 /* io.github.ie-lilas.mstats.FanHelper */,
 				53A710000000000000000035 /* mstatsTests.xctest */,
 			);
 			name = Products;
@@ -304,7 +304,7 @@
 			);
 			name = FanHelper;
 			productName = FanHelper;
-			productReference = 53A710000000000000000034 /* local.macstat.FanHelper */;
+			productReference = 53A710000000000000000034 /* io.github.ie-lilas.mstats.FanHelper */;
 			productType = "com.apple.product-type.tool";
 		};
 		53A710000000000000000003 /* mstatsTests */ = {isa = PBXNativeTarget;
@@ -470,7 +470,7 @@
 				INFOPLIST_FILE = mstats/Info.plist;
 				OTHER_LDFLAGS = "$(inherited) -lIOReport -framework IOKit -framework SystemConfiguration";
 				SWIFT_OBJC_BRIDGING_HEADER = Backend/include/mstats.h;
-				PRODUCT_BUNDLE_IDENTIFIER = local.macstat;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.ie-lilas.mstats;
 				PRODUCT_NAME = mstats;
 			};
 			name = Debug;
@@ -482,7 +482,7 @@
 				INFOPLIST_FILE = mstats/Info.plist;
 				OTHER_LDFLAGS = "$(inherited) -lIOReport -framework IOKit -framework SystemConfiguration";
 				SWIFT_OBJC_BRIDGING_HEADER = Backend/include/mstats.h;
-				PRODUCT_BUNDLE_IDENTIFIER = local.macstat;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.ie-lilas.mstats;
 				PRODUCT_NAME = mstats;
 			};
 			name = Release;
@@ -493,9 +493,9 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				PRODUCT_BUNDLE_IDENTIFIER = local.macstat.FanHelper;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.ie-lilas.mstats.FanHelper;
 				PRODUCT_MODULE_NAME = FanHelper;
-				PRODUCT_NAME = local.macstat.FanHelper;
+				PRODUCT_NAME = io.github.ie-lilas.mstats.FanHelper;
 				SKIP_INSTALL = YES;
 				OTHER_LDFLAGS = "$(inherited) -framework IOKit";
 				SWIFT_OBJC_BRIDGING_HEADER = Backend/include/fans.h;
@@ -508,9 +508,9 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				PRODUCT_BUNDLE_IDENTIFIER = local.macstat.FanHelper;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.ie-lilas.mstats.FanHelper;
 				PRODUCT_MODULE_NAME = FanHelper;
-				PRODUCT_NAME = local.macstat.FanHelper;
+				PRODUCT_NAME = io.github.ie-lilas.mstats.FanHelper;
 				SKIP_INSTALL = YES;
 				OTHER_LDFLAGS = "$(inherited) -framework IOKit";
 				SWIFT_OBJC_BRIDGING_HEADER = Backend/include/fans.h;
@@ -524,7 +524,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				OTHER_LDFLAGS = "$(inherited) -lIOReport -framework IOKit -framework SystemConfiguration";
 				SWIFT_OBJC_BRIDGING_HEADER = Backend/include/mstats.h;
-				PRODUCT_BUNDLE_IDENTIFIER = local.mstatsTests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.ie-lilas.mstatsTests;
 				PRODUCT_NAME = mstatsTests;
 				SKIP_INSTALL = YES;
 			};
@@ -537,7 +537,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				OTHER_LDFLAGS = "$(inherited) -lIOReport -framework IOKit -framework SystemConfiguration";
 				SWIFT_OBJC_BRIDGING_HEADER = Backend/include/mstats.h;
-				PRODUCT_BUNDLE_IDENTIFIER = local.mstatsTests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.ie-lilas.mstatsTests;
 				PRODUCT_NAME = mstatsTests;
 				SKIP_INSTALL = YES;
 			};
@@ -571,6 +571,7 @@
 				ARCHS = arm64;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 2;

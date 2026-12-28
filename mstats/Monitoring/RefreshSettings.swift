@@ -35,14 +35,19 @@ final class RefreshSettings: ObservableObject {
         }
     }
 
-    init(defaults: UserDefaults = .standard) {
+    convenience init() {
+        self.init(defaults: .standard, previousDomains: ["local.macstat", "local.mtop.macstat"])
+    }
+
+    init(defaults: UserDefaults, previousDomains: [String] = []) {
         self.defaults = defaults
-        let previous = defaults === UserDefaults.standard
-            ? defaults.persistentDomain(forName: "local.mtop.macstat")?[Self.key] as? [String: Int] : nil
-        let saved = defaults.dictionary(forKey: Self.key) as? [String: Int] ?? previous ?? [:]
+        let current = defaults.dictionary(forKey: Self.key) as? [String: Int]
+        let saved = current ?? previousDomains.lazy.compactMap {
+            defaults.persistentDomain(forName: $0)?[Self.key] as? [String: Int]
+        }.first ?? [:]
         let migrated = saved.mapValues { min($0, RefreshInterval.five.rawValue) }
         intervals = RefreshIntervals(seconds: migrated)
-        if migrated != saved { defaults.set(migrated, forKey: Self.key) }
+        if migrated != (current ?? [:]) { defaults.set(migrated, forKey: Self.key) }
     }
 }
 

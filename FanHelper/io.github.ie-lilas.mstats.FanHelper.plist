@@ -3,17 +3,17 @@
 <plist version="1.0">
 <dict>
 	<key>Label</key>
-	<string>local.macstat.FanHelper</string>
+	<string>io.github.ie-lilas.mstats.FanHelper</string>
 	<key>BundleProgram</key>
-	<string>Contents/Library/LaunchServices/local.macstat.FanHelper</string>
+	<string>Contents/Library/LaunchServices/io.github.ie-lilas.mstats.FanHelper</string>
 	<key>MachServices</key>
 	<dict>
-		<key>local.macstat.FanHelper</key>
+		<key>io.github.ie-lilas.mstats.FanHelper</key>
 		<true/>
 	</dict>
 	<key>AssociatedBundleIdentifiers</key>
 	<array>
-		<string>local.macstat</string>
+		<string>io.github.ie-lilas.mstats</string>
 	</array>
 </dict>
 </plist>

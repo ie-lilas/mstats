@@ -13,7 +13,7 @@ enum FanResult: Int {
 }
 
 enum FanServiceIdentity {
-    static let app = "local.macstat"
+    static let app = "io.github.ie-lilas.mstats"
     static let helper = app + ".FanHelper"
     static let automatic = -1
 

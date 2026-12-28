@@ -462,6 +462,28 @@ final class PanelTests: XCTestCase {
         XCTAssertEqual(changes.last, RefreshIntervals())
     }
 
+    func testRenamedAppImportsTheNewestAvailableSettingsOnlyOnce() {
+        let suite = "mstats.refresh.tests.\(UUID().uuidString)"
+        let older = suite + ".original"
+        let recent = suite + ".recent"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer {
+            for domain in [suite, older, recent] { defaults.removePersistentDomain(forName: domain) }
+        }
+        defaults.setPersistentDomain(["refreshIntervals": ["cpu": 3]], forName: older)
+        defaults.setPersistentDomain(["refreshIntervals": ["cpu": 2, "network": 5]], forName: recent)
+        let previous = [recent, older]
+        let settings = RefreshSettings(defaults: defaults, previousDomains: previous)
+        XCTAssertEqual(settings.intervals[.cpu], .two)
+        XCTAssertEqual(settings.intervals[.network], .five)
+        defaults.removePersistentDomain(forName: recent)
+        XCTAssertEqual(RefreshSettings(defaults: defaults, previousDomains: previous).intervals, settings.intervals)
+        settings.intervals = RefreshIntervals()
+        XCTAssertEqual(RefreshSettings(defaults: defaults, previousDomains: previous).intervals, RefreshIntervals())
+        defaults.removePersistentDomain(forName: suite)
+        XCTAssertEqual(RefreshSettings(defaults: defaults, previousDomains: previous).intervals[.cpu], .three)
+    }
+
     func testLongRefreshIntervalsMigrateToFiveSecondsAndPersist() {
         let suite = "mstats.refresh.tests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!

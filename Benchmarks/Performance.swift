@@ -32,6 +32,9 @@ private func run(_ sec: Double) { RunLoop.current.run(until: Date(timeIntervalSi
             intervals[.gpu] = .two
             intervals[.memory] = .three
             intervals[.power] = .five
+        } else if let argument = CommandLine.arguments.dropFirst(3).first {
+            let interval = RefreshInterval(rawValue: Int(argument)!)!
+            for section in StatusSection.allCases { intervals[section] = interval }
         }
         let net = NetworkMonitor(interval: intervals[.network])
         let speed = SpeedView(frame: NSRect(x: 0, y: 0, width: 60, height: 22))
