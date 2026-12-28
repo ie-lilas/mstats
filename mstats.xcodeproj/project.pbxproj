@@ -1,0 +1,648 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXAggregateTarget section */
+		53A7100000000000000000A0 /* RustBackend */ = {isa = PBXAggregateTarget;
+			buildConfigurationList = 53A7100000000000000000A2 /* Build configuration list for RustBackend */;
+			buildPhases = (
+				53A7100000000000000000A1 /* Build Rust libraries */,
+			);
+			dependencies = ();
+			name = RustBackend;
+			productName = RustBackend;
+		};
+/* End PBXAggregateTarget section */
+
+/* Begin PBXBuildFile section */
+		53A71000000000000000003B /* mstats.icon in Resources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000020 /* mstats/mstats.icon */; };
+		53A71000000000000000003C /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000032 /* LICENSE */; };
+		53A71000000000000000003E /* local.macstat.FanHelper in Embed Fan Helper */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000034 /* local.macstat.FanHelper */; };
+		53A710000000000000000040 /* local.macstat.FanHelper.plist in Embed Launch Daemon */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000027 /* FanHelper/local.macstat.FanHelper.plist */; };
+		53A710000000000000000042 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000001D /* mstats/App.swift */; };
+		53A710000000000000000043 /* FanControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000001E /* mstats/FanControl.swift */; };
+		53A710000000000000000045 /* CPU.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000005 /* mstats/Monitoring/CPU.swift */; };
+		53A710000000000000000048 /* Memory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000008 /* mstats/Monitoring/Memory.swift */; };
+		53A710000000000000000049 /* Monitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000009 /* mstats/Monitoring/Monitor.swift */; };
+		A6F15BEE10000000000000B2 /* RefreshSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F15BEE10000000000000B1 /* mstats/Monitoring/RefreshSettings.swift */; };
+		53A71000000000000000004A /* Network.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000000A /* mstats/Monitoring/Network.swift */; };
+		53A71000000000000000004B /* NetworkDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000000B /* mstats/Monitoring/NetworkDetails.swift */; };
+		53A71000000000000000004C /* PowerTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000000C /* mstats/Monitoring/PowerTiming.swift */; };
+		53A710000000000000000051 /* Thermals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000011 /* mstats/Monitoring/Thermals.swift */; };
+		53A710000000000000000052 /* StatusModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000021 /* mstats/StatusModel.swift */; };
+		53A710000000000000000053 /* CPUDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000013 /* mstats/Views/CPUDetails.swift */; };
+		53A710000000000000000055 /* FanControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000015 /* mstats/Views/FanControls.swift */; };
+		53A710000000000000000056 /* NetworkCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000016 /* mstats/Views/NetworkCard.swift */; };
+		53A710000000000000000057 /* SpeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000017 /* mstats/Views/SpeedView.swift */; };
+		A6F15BEE10000000000000B5 /* SettingsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F15BEE10000000000000B4 /* mstats/Views/SettingsCard.swift */; };
+		53A71000000000000000005A /* StatusCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000001A /* mstats/Views/StatusCards.swift */; };
+		53A71000000000000000005B /* StatusPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000001B /* mstats/Views/StatusPanel.swift */; };
+		53A71000000000000000005C /* FanService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000023 /* Shared/FanService.swift */; };
+		53A710000000000000000063 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000028 /* FanHelper/main.swift */; };
+		53A710000000000000000064 /* FanService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000023 /* Shared/FanService.swift */; };
+		53A71000000000000000006A /* FanControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000001E /* mstats/FanControl.swift */; };
+		53A71000000000000000006C /* CPU.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000005 /* mstats/Monitoring/CPU.swift */; };
+		53A71000000000000000006F /* Memory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000008 /* mstats/Monitoring/Memory.swift */; };
+		53A710000000000000000070 /* Monitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000009 /* mstats/Monitoring/Monitor.swift */; };
+		A6F15BEE10000000000000B3 /* RefreshSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F15BEE10000000000000B1 /* mstats/Monitoring/RefreshSettings.swift */; };
+		53A710000000000000000071 /* Network.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000000A /* mstats/Monitoring/Network.swift */; };
+		53A710000000000000000072 /* NetworkDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000000B /* mstats/Monitoring/NetworkDetails.swift */; };
+		53A710000000000000000073 /* PowerTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000000C /* mstats/Monitoring/PowerTiming.swift */; };
+		53A710000000000000000078 /* Thermals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000011 /* mstats/Monitoring/Thermals.swift */; };
+		53A710000000000000000079 /* StatusModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000021 /* mstats/StatusModel.swift */; };
+		53A71000000000000000007A /* CPUDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000013 /* mstats/Views/CPUDetails.swift */; };
+		53A71000000000000000007C /* FanControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000015 /* mstats/Views/FanControls.swift */; };
+		53A71000000000000000007D /* NetworkCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000016 /* mstats/Views/NetworkCard.swift */; };
+		53A71000000000000000007E /* SpeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000017 /* mstats/Views/SpeedView.swift */; };
+		A6F15BEE10000000000000B6 /* SettingsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F15BEE10000000000000B4 /* mstats/Views/SettingsCard.swift */; };
+		53A710000000000000000081 /* StatusCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000001A /* mstats/Views/StatusCards.swift */; };
+		53A710000000000000000082 /* StatusPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000001B /* mstats/Views/StatusPanel.swift */; };
+		53A710000000000000000083 /* FanService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A710000000000000000023 /* Shared/FanService.swift */; };
+		53A710000000000000000086 /* FanTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000002B /* Tests/FanTests.swift */; };
+		53A710000000000000000087 /* MonitoringTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000002C /* Tests/MonitoringTests.swift */; };
+		53A710000000000000000088 /* NetworkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000002D /* Tests/NetworkTests.swift */; };
+		53A710000000000000000089 /* PanelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A71000000000000000002E /* Tests/PanelTests.swift */; };
+		53A7100000000000000000AE /* libmstats_core.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 53A7100000000000000000A6 /* libmstats_core.a */; };
+		53A7100000000000000000AF /* libmstats_fans.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 53A7100000000000000000A7 /* libmstats_fans.a */; };
+		53A7100000000000000000B0 /* libmstats_core.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 53A7100000000000000000A6 /* libmstats_core.a */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		53A710000000000000000039 /* FanHelper */ = {isa = PBXContainerItemProxy;
+			containerPortal = 53A710000000000000000038 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 53A710000000000000000002;
+			remoteInfo = FanHelper;
+		};
+		53A7100000000000000000A8 /* RustBackend */ = {isa = PBXContainerItemProxy;
+			containerPortal = 53A710000000000000000038 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 53A7100000000000000000A0;
+			remoteInfo = RustBackend;
+		};
+		53A7100000000000000000A9 /* RustBackend */ = {isa = PBXContainerItemProxy;
+			containerPortal = 53A710000000000000000038 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 53A7100000000000000000A0;
+			remoteInfo = RustBackend;
+		};
+		53A7100000000000000000AA /* RustBackend */ = {isa = PBXContainerItemProxy;
+			containerPortal = 53A710000000000000000038 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 53A7100000000000000000A0;
+			remoteInfo = RustBackend;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		53A71000000000000000003F /* Embed Fan Helper */ = {isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Library/LaunchServices;
+			dstSubfolderSpec = 1;
+			name = "Embed Fan Helper";
+			files = (
+				53A71000000000000000003E /* local.macstat.FanHelper in Embed Fan Helper */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		53A710000000000000000041 /* Embed Launch Daemon */ = {isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Library/LaunchDaemons;
+			dstSubfolderSpec = 1;
+			name = "Embed Launch Daemon";
+			files = (
+				53A710000000000000000040 /* local.macstat.FanHelper.plist in Embed Launch Daemon */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		53A710000000000000000005 /* mstats/Monitoring/CPU.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CPU.swift; sourceTree = "<group>"; };
+		53A710000000000000000008 /* mstats/Monitoring/Memory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Memory.swift; sourceTree = "<group>"; };
+		53A710000000000000000009 /* mstats/Monitoring/Monitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Monitor.swift; sourceTree = "<group>"; };
+		A6F15BEE10000000000000B1 /* mstats/Monitoring/RefreshSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefreshSettings.swift; sourceTree = "<group>"; };
+		53A71000000000000000000A /* mstats/Monitoring/Network.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Network.swift; sourceTree = "<group>"; };
+		53A71000000000000000000B /* mstats/Monitoring/NetworkDetails.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkDetails.swift; sourceTree = "<group>"; };
+		53A71000000000000000000C /* mstats/Monitoring/PowerTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerTiming.swift; sourceTree = "<group>"; };
+		53A710000000000000000011 /* mstats/Monitoring/Thermals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Thermals.swift; sourceTree = "<group>"; };
+		53A710000000000000000013 /* mstats/Views/CPUDetails.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CPUDetails.swift; sourceTree = "<group>"; };
+		53A710000000000000000015 /* mstats/Views/FanControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FanControls.swift; sourceTree = "<group>"; };
+		53A710000000000000000016 /* mstats/Views/NetworkCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkCard.swift; sourceTree = "<group>"; };
+		53A710000000000000000017 /* mstats/Views/SpeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeedView.swift; sourceTree = "<group>"; };
+		A6F15BEE10000000000000B4 /* mstats/Views/SettingsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsCard.swift; sourceTree = "<group>"; };
+		53A71000000000000000001A /* mstats/Views/StatusCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusCards.swift; sourceTree = "<group>"; };
+		53A71000000000000000001B /* mstats/Views/StatusPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusPanel.swift; sourceTree = "<group>"; };
+		53A71000000000000000001D /* mstats/App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		53A71000000000000000001E /* mstats/FanControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FanControl.swift; sourceTree = "<group>"; };
+		53A71000000000000000001F /* mstats/Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		53A710000000000000000020 /* mstats/mstats.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = mstats.icon; sourceTree = "<group>"; };
+		53A710000000000000000021 /* mstats/StatusModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusModel.swift; sourceTree = "<group>"; };
+		53A710000000000000000023 /* Shared/FanService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FanService.swift; sourceTree = "<group>"; };
+		53A710000000000000000027 /* FanHelper/local.macstat.FanHelper.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = local.macstat.FanHelper.plist; sourceTree = "<group>"; };
+		53A710000000000000000028 /* FanHelper/main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		53A71000000000000000002B /* Tests/FanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FanTests.swift; sourceTree = "<group>"; };
+		53A71000000000000000002C /* Tests/MonitoringTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonitoringTests.swift; sourceTree = "<group>"; };
+		53A71000000000000000002D /* Tests/NetworkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkTests.swift; sourceTree = "<group>"; };
+		53A71000000000000000002E /* Tests/PanelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelTests.swift; sourceTree = "<group>"; };
+		53A710000000000000000031 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		53A710000000000000000032 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
+		53A710000000000000000033 /* mstats.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = mstats.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		53A710000000000000000034 /* local.macstat.FanHelper */ = {isa = PBXFileReference; explicitFileType = compiled.mach-o.executable; includeInIndex = 0; path = local.macstat.FanHelper; sourceTree = BUILT_PRODUCTS_DIR; };
+		53A710000000000000000035 /* mstatsTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = mstatsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		53A7100000000000000000A5 /* Backend */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Backend; sourceTree = "<group>"; };
+		53A7100000000000000000A6 /* libmstats_core.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; path = libmstats_core.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		53A7100000000000000000A7 /* libmstats_fans.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; path = libmstats_fans.a; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		53A7100000000000000000B1 /* Frameworks */ = {isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				53A7100000000000000000AE /* libmstats_core.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		53A7100000000000000000B2 /* Frameworks */ = {isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				53A7100000000000000000AF /* libmstats_fans.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		53A7100000000000000000B3 /* Frameworks */ = {isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				53A7100000000000000000B0 /* libmstats_core.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		53A710000000000000000012 /* mstats/Monitoring */ = {isa = PBXGroup;
+			children = (
+				53A710000000000000000005 /* mstats/Monitoring/CPU.swift */,
+				53A710000000000000000008 /* mstats/Monitoring/Memory.swift */,
+				53A710000000000000000009 /* mstats/Monitoring/Monitor.swift */,
+				A6F15BEE10000000000000B1 /* mstats/Monitoring/RefreshSettings.swift */,
+				53A71000000000000000000A /* mstats/Monitoring/Network.swift */,
+				53A71000000000000000000B /* mstats/Monitoring/NetworkDetails.swift */,
+				53A71000000000000000000C /* mstats/Monitoring/PowerTiming.swift */,
+				53A710000000000000000011 /* mstats/Monitoring/Thermals.swift */,
+			);
+			path = Monitoring;
+			sourceTree = "<group>";
+		};
+		53A71000000000000000001C /* mstats/Views */ = {isa = PBXGroup;
+			children = (
+				53A710000000000000000013 /* mstats/Views/CPUDetails.swift */,
+				53A710000000000000000015 /* mstats/Views/FanControls.swift */,
+				53A710000000000000000016 /* mstats/Views/NetworkCard.swift */,
+				53A710000000000000000017 /* mstats/Views/SpeedView.swift */,
+				A6F15BEE10000000000000B4 /* mstats/Views/SettingsCard.swift */,
+				53A71000000000000000001A /* mstats/Views/StatusCards.swift */,
+				53A71000000000000000001B /* mstats/Views/StatusPanel.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		53A710000000000000000022 /* mstats */ = {isa = PBXGroup;
+			children = (
+				53A710000000000000000012 /* mstats/Monitoring */,
+				53A71000000000000000001C /* mstats/Views */,
+				53A71000000000000000001D /* mstats/App.swift */,
+				53A71000000000000000001E /* mstats/FanControl.swift */,
+				53A71000000000000000001F /* mstats/Info.plist */,
+				53A710000000000000000020 /* mstats/mstats.icon */,
+				53A710000000000000000021 /* mstats/StatusModel.swift */,
+			);
+			path = mstats;
+			sourceTree = "<group>";
+		};
+		53A710000000000000000025 /* Shared */ = {isa = PBXGroup;
+			children = (
+				53A710000000000000000023 /* Shared/FanService.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		53A710000000000000000029 /* FanHelper */ = {isa = PBXGroup;
+			children = (
+				53A710000000000000000027 /* FanHelper/local.macstat.FanHelper.plist */,
+				53A710000000000000000028 /* FanHelper/main.swift */,
+			);
+			path = FanHelper;
+			sourceTree = "<group>";
+		};
+		53A710000000000000000030 /* Tests */ = {isa = PBXGroup;
+			children = (
+				53A71000000000000000002B /* Tests/FanTests.swift */,
+				53A71000000000000000002C /* Tests/MonitoringTests.swift */,
+				53A71000000000000000002D /* Tests/NetworkTests.swift */,
+				53A71000000000000000002E /* Tests/PanelTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		53A710000000000000000036 /* Products */ = {isa = PBXGroup;
+			children = (
+				53A710000000000000000033 /* mstats.app */,
+				53A710000000000000000034 /* local.macstat.FanHelper */,
+				53A710000000000000000035 /* mstatsTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		53A710000000000000000037 /* Main */ = {isa = PBXGroup;
+			children = (
+				53A710000000000000000022 /* mstats */,
+				53A7100000000000000000A5 /* Backend */,
+				53A710000000000000000025 /* Shared */,
+				53A710000000000000000029 /* FanHelper */,
+				53A710000000000000000030 /* Tests */,
+				53A710000000000000000031 /* README.md */,
+				53A710000000000000000032 /* LICENSE */,
+				53A710000000000000000036 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		53A710000000000000000001 /* mstats */ = {isa = PBXNativeTarget;
+			buildConfigurationList = 53A710000000000000000061 /* Build configuration list for mstats */;
+			buildPhases = (
+				53A71000000000000000005E /* Sources */,
+				53A7100000000000000000B1 /* Frameworks */,
+				53A71000000000000000003D /* Resources */,
+				53A71000000000000000003F /* Embed Fan Helper */,
+				53A710000000000000000041 /* Embed Launch Daemon */,
+			);
+			buildRules = ();
+			dependencies = (
+				53A71000000000000000003A /* FanHelper */,
+				53A7100000000000000000AB /* RustBackend */,
+			);
+			name = mstats;
+			productName = mstats;
+			productReference = 53A710000000000000000033 /* mstats.app */;
+			productType = "com.apple.product-type.application";
+		};
+		53A710000000000000000002 /* FanHelper */ = {isa = PBXNativeTarget;
+			buildConfigurationList = 53A710000000000000000069 /* Build configuration list for FanHelper */;
+			buildPhases = (
+				53A710000000000000000066 /* Sources */,
+				53A7100000000000000000B2 /* Frameworks */,
+			);
+			buildRules = ();
+			dependencies = (
+				53A7100000000000000000AC /* RustBackend */,
+			);
+			name = FanHelper;
+			productName = FanHelper;
+			productReference = 53A710000000000000000034 /* local.macstat.FanHelper */;
+			productType = "com.apple.product-type.tool";
+		};
+		53A710000000000000000003 /* mstatsTests */ = {isa = PBXNativeTarget;
+			buildConfigurationList = 53A71000000000000000008F /* Build configuration list for mstatsTests */;
+			buildPhases = (
+				53A71000000000000000008C /* Sources */,
+				53A7100000000000000000B3 /* Frameworks */,
+			);
+			buildRules = ();
+			dependencies = (
+				53A7100000000000000000AD /* RustBackend */,
+			);
+			name = mstatsTests;
+			productName = mstatsTests;
+			productReference = 53A710000000000000000035 /* mstatsTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		53A710000000000000000038 /* Project object */ = {isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2700;
+			};
+			buildConfigurationList = 53A710000000000000000092 /* Build configuration list for Project */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"zh-Hans",
+			);
+			mainGroup = 53A710000000000000000037 /* Main */;
+			productRefGroup = 53A710000000000000000036 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				53A710000000000000000001 /* mstats */,
+				53A710000000000000000002 /* FanHelper */,
+				53A710000000000000000003 /* mstatsTests */,
+				53A7100000000000000000A0 /* RustBackend */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		53A71000000000000000003D /* Resources */ = {isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				53A71000000000000000003B /* mstats.icon in Resources */,
+				53A71000000000000000003C /* LICENSE in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		53A7100000000000000000A1 /* Build Rust libraries */ = {isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			inputFileListPaths = ("$(SRCROOT)/Backend/Sources.xcfilelist",);
+			inputPaths = ();
+			name = "Build Rust libraries";
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/libmstats_core.a",
+				"$(BUILT_PRODUCTS_DIR)/libmstats_fans.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/sh \"$SRCROOT/Backend/build.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		53A71000000000000000005E /* Sources */ = {isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				53A710000000000000000042 /* App.swift in Sources */,
+				53A710000000000000000043 /* FanControl.swift in Sources */,
+				53A710000000000000000045 /* CPU.swift in Sources */,
+				53A710000000000000000048 /* Memory.swift in Sources */,
+				53A710000000000000000049 /* Monitor.swift in Sources */,
+				A6F15BEE10000000000000B2 /* RefreshSettings.swift in Sources */,
+				53A71000000000000000004A /* Network.swift in Sources */,
+				53A71000000000000000004B /* NetworkDetails.swift in Sources */,
+				53A71000000000000000004C /* PowerTiming.swift in Sources */,
+				53A710000000000000000051 /* Thermals.swift in Sources */,
+				53A710000000000000000052 /* StatusModel.swift in Sources */,
+				53A710000000000000000053 /* CPUDetails.swift in Sources */,
+				53A710000000000000000055 /* FanControls.swift in Sources */,
+				53A710000000000000000056 /* NetworkCard.swift in Sources */,
+				53A710000000000000000057 /* SpeedView.swift in Sources */,
+				A6F15BEE10000000000000B5 /* SettingsCard.swift in Sources */,
+				53A71000000000000000005A /* StatusCards.swift in Sources */,
+				53A71000000000000000005B /* StatusPanel.swift in Sources */,
+				53A71000000000000000005C /* FanService.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		53A710000000000000000066 /* Sources */ = {isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				53A710000000000000000063 /* main.swift in Sources */,
+				53A710000000000000000064 /* FanService.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		53A71000000000000000008C /* Sources */ = {isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				53A71000000000000000006A /* FanControl.swift in Sources */,
+				53A71000000000000000006C /* CPU.swift in Sources */,
+				53A71000000000000000006F /* Memory.swift in Sources */,
+				53A710000000000000000070 /* Monitor.swift in Sources */,
+				A6F15BEE10000000000000B3 /* RefreshSettings.swift in Sources */,
+				53A710000000000000000071 /* Network.swift in Sources */,
+				53A710000000000000000072 /* NetworkDetails.swift in Sources */,
+				53A710000000000000000073 /* PowerTiming.swift in Sources */,
+				53A710000000000000000078 /* Thermals.swift in Sources */,
+				53A710000000000000000079 /* StatusModel.swift in Sources */,
+				53A71000000000000000007A /* CPUDetails.swift in Sources */,
+				53A71000000000000000007C /* FanControls.swift in Sources */,
+				53A71000000000000000007D /* NetworkCard.swift in Sources */,
+				53A71000000000000000007E /* SpeedView.swift in Sources */,
+				A6F15BEE10000000000000B6 /* SettingsCard.swift in Sources */,
+				53A710000000000000000081 /* StatusCards.swift in Sources */,
+				53A710000000000000000082 /* StatusPanel.swift in Sources */,
+				53A710000000000000000083 /* FanService.swift in Sources */,
+				53A710000000000000000086 /* FanTests.swift in Sources */,
+				53A710000000000000000087 /* MonitoringTests.swift in Sources */,
+				53A710000000000000000088 /* NetworkTests.swift in Sources */,
+				53A710000000000000000089 /* PanelTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		53A71000000000000000003A /* FanHelper */ = {isa = PBXTargetDependency;
+			target = 53A710000000000000000002 /* FanHelper */;
+			targetProxy = 53A710000000000000000039 /* FanHelper */;
+		};
+		53A7100000000000000000AB /* RustBackend */ = {isa = PBXTargetDependency;
+			target = 53A7100000000000000000A0 /* RustBackend */;
+			targetProxy = 53A7100000000000000000A8 /* RustBackend */;
+		};
+		53A7100000000000000000AC /* RustBackend */ = {isa = PBXTargetDependency;
+			target = 53A7100000000000000000A0 /* RustBackend */;
+			targetProxy = 53A7100000000000000000A9 /* RustBackend */;
+		};
+		53A7100000000000000000AD /* RustBackend */ = {isa = PBXTargetDependency;
+			target = 53A7100000000000000000A0 /* RustBackend */;
+			targetProxy = 53A7100000000000000000AA /* RustBackend */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		53A71000000000000000005F /* Debug */ = {isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = mstats;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = mstats/Info.plist;
+				OTHER_LDFLAGS = "$(inherited) -lIOReport -framework IOKit -framework SystemConfiguration";
+				SWIFT_OBJC_BRIDGING_HEADER = Backend/include/mstats.h;
+				PRODUCT_BUNDLE_IDENTIFIER = local.macstat;
+				PRODUCT_NAME = mstats;
+			};
+			name = Debug;
+		};
+		53A710000000000000000060 /* Release */ = {isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = mstats;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = mstats/Info.plist;
+				OTHER_LDFLAGS = "$(inherited) -lIOReport -framework IOKit -framework SystemConfiguration";
+				SWIFT_OBJC_BRIDGING_HEADER = Backend/include/mstats.h;
+				PRODUCT_BUNDLE_IDENTIFIER = local.macstat;
+				PRODUCT_NAME = mstats;
+			};
+			name = Release;
+		};
+		53A710000000000000000067 /* Debug */ = {isa = XCBuildConfiguration;
+			buildSettings = {
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				PRODUCT_BUNDLE_IDENTIFIER = local.macstat.FanHelper;
+				PRODUCT_MODULE_NAME = FanHelper;
+				PRODUCT_NAME = local.macstat.FanHelper;
+				SKIP_INSTALL = YES;
+				OTHER_LDFLAGS = "$(inherited) -framework IOKit";
+				SWIFT_OBJC_BRIDGING_HEADER = Backend/include/fans.h;
+			};
+			name = Debug;
+		};
+		53A710000000000000000068 /* Release */ = {isa = XCBuildConfiguration;
+			buildSettings = {
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				PRODUCT_BUNDLE_IDENTIFIER = local.macstat.FanHelper;
+				PRODUCT_MODULE_NAME = FanHelper;
+				PRODUCT_NAME = local.macstat.FanHelper;
+				SKIP_INSTALL = YES;
+				OTHER_LDFLAGS = "$(inherited) -framework IOKit";
+				SWIFT_OBJC_BRIDGING_HEADER = Backend/include/fans.h;
+			};
+			name = Release;
+		};
+		53A71000000000000000008D /* Debug */ = {isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @loader_path/../Frameworks @executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				OTHER_LDFLAGS = "$(inherited) -lIOReport -framework IOKit -framework SystemConfiguration";
+				SWIFT_OBJC_BRIDGING_HEADER = Backend/include/mstats.h;
+				PRODUCT_BUNDLE_IDENTIFIER = local.mstatsTests;
+				PRODUCT_NAME = mstatsTests;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		53A71000000000000000008E /* Release */ = {isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @loader_path/../Frameworks @executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				OTHER_LDFLAGS = "$(inherited) -lIOReport -framework IOKit -framework SystemConfiguration";
+				SWIFT_OBJC_BRIDGING_HEADER = Backend/include/mstats.h;
+				PRODUCT_BUNDLE_IDENTIFIER = local.mstatsTests;
+				PRODUCT_NAME = mstatsTests;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		53A710000000000000000090 /* Debug */ = {isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 2;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MARKETING_VERSION = 1.1;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		53A710000000000000000091 /* Release */ = {isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 2;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MARKETING_VERSION = 1.1;
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-Osize";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		53A7100000000000000000A3 /* Debug */ = {isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+			};
+			name = Debug;
+		};
+		53A7100000000000000000A4 /* Release */ = {isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		53A710000000000000000061 /* Build configuration list for mstats */ = {isa = XCConfigurationList;
+			buildConfigurations = (
+				53A71000000000000000005F /* Debug */,
+				53A710000000000000000060 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		53A710000000000000000069 /* Build configuration list for FanHelper */ = {isa = XCConfigurationList;
+			buildConfigurations = (
+				53A710000000000000000067 /* Debug */,
+				53A710000000000000000068 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		53A71000000000000000008F /* Build configuration list for mstatsTests */ = {isa = XCConfigurationList;
+			buildConfigurations = (
+				53A71000000000000000008D /* Debug */,
+				53A71000000000000000008E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		53A710000000000000000092 /* Build configuration list for Project */ = {isa = XCConfigurationList;
+			buildConfigurations = (
+				53A710000000000000000090 /* Debug */,
+				53A710000000000000000091 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		53A7100000000000000000A2 /* Build configuration list for RustBackend */ = {isa = XCConfigurationList;
+			buildConfigurations = (
+				53A7100000000000000000A3 /* Debug */,
+				53A7100000000000000000A4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 53A710000000000000000038 /* Project object */;
+}

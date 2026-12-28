@@ -1,0 +1,25 @@
+[package]
+name = "mstats-core"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.85"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[features]
+default = ["monitor"]
+monitor = []
+fan-helper = []
+
+[profile.release]
+strip = "none"
+opt-level = "s"
+codegen-units = 1
+lto = "fat"
+panic = "abort"
+
+[profile.dev]
+panic = "abort"

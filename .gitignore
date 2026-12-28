@@ -1,0 +1,12 @@
+.DS_Store
+build/
+xcuserdata/
+*.xcuserstate
+Backend/target/
+/已粘贴 *.png
+.env
+.env.*
+*.p12
+*.p8
+*.pem
+*.key
