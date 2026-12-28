@@ -175,7 +175,6 @@ struct StatusCards: View {
     let settings: RefreshSettings
     let dismiss: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var presented = false
     @State private var hovered: StatusSection?
     @State private var dimensions = CardHeights.zero
     @State private var selected = PanelSelection.overview
@@ -216,11 +215,6 @@ struct StatusCards: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .task(id: size) { onHeight(size.height, size.settled) }
             }
-        }
-        .opacity(presented ? 1 : 0)
-        .offset(x: presented ? 0 : 16)
-        .onAppear {
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { presented = true }
         }
         .onReceive(model.$selection) { selection in
             selected = selection

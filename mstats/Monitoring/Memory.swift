@@ -12,7 +12,6 @@ struct MemoryReading {
 
     var used: Double { app + wired + compressed }
     var free: Double { total - used }
-    var usage: Double { used / total }
 }
 
 struct MemoryBandwidth {

@@ -30,12 +30,9 @@ final class NetworkModel: ObservableObject {
 
     func update(_ next: NetworkReading, visible: Bool) {
         if next.interface != reading.interface {
-            reader = nil
-            reading = next
-            details = NetworkDetails()
-        } else {
-            reading = next
+            stop()
         }
+        reading = next
         guard let name = next.interface else { return }
         if reader == nil {
             reader = NetworkDetailsReader(interface: name) { [weak self] values in

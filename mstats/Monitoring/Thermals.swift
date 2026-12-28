@@ -36,14 +36,7 @@ struct Fan: Identifiable {
 }
 
 struct Temperatures {
-    var system: Double?
     var cpu: Double?
     var gpu: Double?
     var memory: Double?
-
-    var overall: Double? {
-        if let system { return system }
-        guard let cpu, let gpu else { return nil }
-        return max(cpu, gpu)
-    }
 }

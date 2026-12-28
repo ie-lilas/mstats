@@ -75,7 +75,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             button.performClick(nil)
             return
         }
-        if panel != nil {
+        if let panel, !panel.isDismissing {
             dismiss()
             return
         }
@@ -85,12 +85,17 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let screen = (keyboard ? nil : clickedScreen) ?? button.window?.screen else { return }
         let placement = PanelPlacement(screenFrame: screen.frame, visibleFrame: screen.visibleFrame,
                                        menuBarHeight: button.bounds.height)
-        let panel = StatusPanel(model: model, placement: placement, settings: settings) { [weak self] in
+        if let panel, panel.screen != screen {
+            panel.orderOut(nil)
+            self.panel = nil
+            model.collapse()
+        }
+        let panel = self.panel ?? StatusPanel(model: model, placement: placement, settings: settings) { [weak self] in
             self?.dismiss()
         }
         self.panel = panel
         button.highlight(true)
-        panel.makeKeyAndOrderFront(nil)
+        panel.present()
         // AppKit can resign the panel before dispatching the status button's action.
         // Only the button toggles it. Dismiss separately on clicks outside mstats.
         outsideClick = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self, weak button] _ in
@@ -110,14 +115,15 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func dismiss() {
-        guard let panel else { return }
-        self.panel = nil
+        guard let panel, !panel.isDismissing else { return }
         if let outsideClick { NSEvent.removeMonitor(outsideClick) }
         outsideClick = nil
         item.button?.highlight(false)
-        panel.orderOut(nil)
-        panel.contentView = nil
-        model.collapse()
+        panel.fadeOut { [weak self, weak panel] in
+            guard let self, self.panel === panel else { return }
+            self.panel = nil
+            self.model.collapse()
+        }
     }
 
     @objc private func sleep() {

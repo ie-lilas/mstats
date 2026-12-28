@@ -84,6 +84,31 @@ final class FanTests: XCTestCase {
         XCTAssertEqual(commits, [2312])
     }
 
+    @MainActor
+    func testSliderHasNoFocusRingAndStillHandlesArrowKeys() async throws {
+        var commits = [Int]()
+        let slider = FanSpeedSlider(name: "左风扇", range: 1000...3624, rpm: 1830) { commits.append($0) }
+        let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 261, height: 22),
+                             styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        window.contentView = NSHostingView(rootView: slider.frame(width: 261))
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        window.selectNextKeyView(nil)
+        let target = try XCTUnwrap(window.firstResponder as? NSView)
+        XCTAssertEqual(target.focusRingType, .none)
+        for (symbol, code) in [(NSRightArrowFunctionKey, 124), (NSLeftArrowFunctionKey, 123)] {
+            let key = String(UnicodeScalar(symbol)!)
+            let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.function, .numericPad],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: UInt16(code))!
+            window.sendEvent(event)
+        }
+        XCTAssertEqual(commits, [1831, 1829])
+        XCTAssertEqual(target.focusRingType, .none)
+    }
+
     func testSliderKeepsBothEndsInsideItsBounds() {
         let scale = FanSliderScale(range: 1000...3624, width: 188)
         XCTAssertEqual(scale.center(1000), 9)

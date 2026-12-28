@@ -22,6 +22,7 @@ struct PanelPlacement {
 final class StatusPanel: NSPanel {
     private let placement: PanelPlacement
     private let onDismiss: () -> Void
+    private(set) var isDismissing = false
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
@@ -52,6 +53,39 @@ final class StatusPanel: NSPanel {
         if #available(macOS 13, *) { hosting.sizingOptions = [] }
         scroll.documentView = hosting
         self.contentView = scroll
+    }
+
+    // Fade the window as a whole, including the glass behind the SwiftUI content.
+    func present() {
+        isDismissing = false
+        ignoresMouseEvents = false
+        if !isVisible { alphaValue = 0 }
+        makeKeyAndOrderFront(nil)
+        fade(to: 1)
+    }
+
+    func fadeOut(completion: @escaping () -> Void) {
+        isDismissing = true
+        ignoresMouseEvents = true
+        fade(to: 0) { [weak self] in
+            // A second click can reverse the fade before AppKit finishes it.
+            guard let self, self.isDismissing, self.alphaValue == 0 else { return }
+            self.orderOut(nil)
+            completion()
+        }
+    }
+
+    private func fade(to opacity: CGFloat, completion: (() -> Void)? = nil) {
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            alphaValue = opacity
+            completion?()
+            return
+        }
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = opacity == 1 ? 0.18 : 0.14
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            animator().alphaValue = opacity
+        }, completionHandler: completion)
     }
 
     private func fit(_ height: CGFloat, settled: Bool) {

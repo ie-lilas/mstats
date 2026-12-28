@@ -32,15 +32,24 @@ final class MonitoringTests: XCTestCase {
         let memory = MemoryReading(total: 100, app: 35, wired: 15, compressed: 6, swapUsed: 2,
                                    swapTotal: 5, pressurePercentage: 18, bandwidth: nil)
         XCTAssertEqual(memory.used, 56)
-        XCTAssertEqual(memory.usage, 0.56)
+        XCTAssertEqual(StatusOverview(usedMemory: memory.used, totalMemory: memory.total).memoryUsage, 0.56)
         XCTAssertEqual(memory.free, 44)
         XCTAssertEqual(gigabytes(1_610_612_736), "1.50 GB")
     }
 
-    func testOverallTemperature() {
-        XCTAssertEqual(Temperatures(system: 32, cpu: 54, gpu: 38).overall, 32)
-        XCTAssertEqual(Temperatures(cpu: 54, gpu: 38).overall, 54)
-        XCTAssertNil(Temperatures(cpu: 54).overall)
+    func testPowerCardUsesTemperatureAndSourceFromBackend() {
+        var raw = MSSample()
+        raw.cpu_temp = 54
+        raw.gpu_temp = 38
+        raw.temperature = 32
+        XCTAssertEqual(raw.readings(for: .power).overview.temperature, 32)
+        raw.temperature = 54
+        raw.estimated_temp = true
+        let fallback = raw.readings(for: .power).overview
+        XCTAssertTrue(fallback.estimatedTemperature)
+        XCTAssertEqual(fallback.temperature, 54)
+        raw.temperature = .nan
+        XCTAssertNil(raw.readings(for: .power).overview.temperature)
     }
 
     func testDurationFormatting() {

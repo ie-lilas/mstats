@@ -44,6 +44,42 @@ final class PanelTests: XCTestCase {
     }
 
     @MainActor
+    func testPanelFadesWithoutMovingAndCanReverseDismissal() async throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let placement = PanelPlacement(screenFrame: screen.frame, visibleFrame: screen.visibleFrame, menuBarHeight: 24)
+        let panel = StatusPanel(model: StatusModel(network: NetworkReading(), fans: FanControl()),
+                                placement: placement, settings: RefreshSettings(), onDismiss: {})
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        defer { panel.orderOut(nil) }
+        let rect = panel.frame
+        var dismissals = 0
+        panel.present()
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertTrue(panel.isVisible)
+        XCTAssertEqual(panel.alphaValue, 1)
+        XCTAssertEqual(panel.frame, rect)
+        panel.fadeOut { dismissals += 1 }
+        XCTAssertTrue(panel.ignoresMouseEvents)
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            try await Task.sleep(nanoseconds: 55_000_000)
+            XCTAssertTrue(panel.isVisible)
+            XCTAssertEqual(dismissals, 0)
+            panel.present()
+            try await Task.sleep(nanoseconds: 300_000_000)
+            XCTAssertTrue(panel.isVisible)
+            XCTAssertFalse(panel.ignoresMouseEvents)
+            XCTAssertEqual(panel.alphaValue, 1)
+            XCTAssertEqual(panel.frame, rect)
+            XCTAssertEqual(dismissals, 0)
+            panel.fadeOut { dismissals += 1 }
+        }
+        try await Task.sleep(nanoseconds: 250_000_000)
+        XCTAssertEqual(dismissals, 1)
+        XCTAssertFalse(panel.isVisible)
+        XCTAssertEqual(panel.alphaValue, 0)
+    }
+
+    @MainActor
     func testWindowReceivesClicksAcrossEntirePanelAsItResizes() async throws {
         guard #available(macOS 14.4, *) else { throw XCTSkip("Requires current-process window capture") }
         let screen = try XCTUnwrap(NSScreen.screens.first)

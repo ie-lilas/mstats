@@ -182,14 +182,7 @@ struct FanSpeedSlider: View {
                 .font(.system(size: 11, weight: .medium).monospacedDigit())
                 .frame(width: 63, alignment: .trailing)
         }
-        .focusable()
-        .onMoveCommand { direction in
-            switch direction {
-            case .left, .down: step(-1)
-            case .right, .up: step(1)
-            default: break
-            }
-        }
+        .background(FanSliderKeys(step: step))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name)目标转速")
         .accessibilityValue("\(String(value)) RPM")
@@ -204,5 +197,32 @@ struct FanSpeedSlider: View {
 
     private func step(_ delta: Int) {
         if range.contains(rpm + delta) { commit(rpm + delta) }
+    }
+}
+
+// Keep keyboard input separate from the visible slider so it never acquires a focus ring.
+private struct FanSliderKeys: NSViewRepresentable {
+    let step: (Int) -> Void
+
+    final class KeyView: NSView {
+        var step: ((Int) -> Void)?
+        override var acceptsFirstResponder: Bool { step != nil }
+        override func keyDown(with event: NSEvent) {
+            switch event.specialKey {
+            case .leftArrow, .downArrow: step?(-1)
+            case .rightArrow, .upArrow: step?(1)
+            default: super.keyDown(with: event)
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> KeyView {
+        let view = KeyView()
+        view.focusRingType = .none
+        return view
+    }
+
+    func updateNSView(_ view: KeyView, context: Context) {
+        view.step = context.environment.isEnabled ? step : nil
     }
 }

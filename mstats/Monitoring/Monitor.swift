@@ -55,7 +55,6 @@ struct StatusReadings {
 }
 
 struct GPUReading {
-    let utilization: Double?
     let aneUtilization: Double?
     let aneSource: UInt8
     let memory: Double?
@@ -118,7 +117,7 @@ extension MSSample {
             result.power.gpu = gpu_watts.measurement
             result.power.ane = ane_watts.measurement
             result.temperatures.gpu = gpu_temp.measurement
-            result.gpu = GPUReading(utilization: gpu.measurement, aneUtilization: ane.measurement, aneSource: ane_source,
+            result.gpu = GPUReading(aneUtilization: ane.measurement, aneSource: ane_source,
                                     memory: gpu_memory.measurement, frequencyMHz: gpu_mhz.measurement)
         case .memory:
             result.overview.usedMemory = used.measurement
@@ -140,8 +139,7 @@ extension MSSample {
             result.power = PowerReadings(cpu: cpu_watts.measurement, gpu: gpu_watts.measurement,
                                          memory: memory_watts.measurement, ane: ane_watts.measurement,
                                          other: other_watts.measurement)
-            result.temperatures = Temperatures(system: estimated_temp ? nil : temperature.measurement,
-                                               cpu: cpu_temp.measurement, gpu: gpu_temp.measurement,
+            result.temperatures = Temperatures(cpu: cpu_temp.measurement, gpu: gpu_temp.measurement,
                                                memory: memory_temp.measurement)
             let source = battery ? PowerTiming.Battery(onBattery: on_battery,
                 sourceDuration: supply_seconds.measurement, remaining: remaining.measurement) : nil
