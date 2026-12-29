@@ -85,7 +85,10 @@ private struct FanRow: View {
                     Text(fan.name)
                     Spacer(minLength: 2)
                     if control.isPending(fan) { ProgressView().controlSize(.small) }
-                    Picker("风扇模式", selection: Binding(get: { mode }, set: { choose($0, in: range) })) {
+                    Picker("风扇模式", selection: Binding(get: { mode }, set: { selection in
+                        // Publish the pending state after the segmented picker finishes its update.
+                        DispatchQueue.main.async { choose(selection, in: range) }
+                    })) {
                         Text("自动").tag(Mode.automatic)
                         Text("手动").tag(Mode.manual)
                         Text("全速").tag(Mode.fullSpeed)

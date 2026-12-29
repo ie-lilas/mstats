@@ -7,6 +7,11 @@ use std::{
 
 const AUTOMATIC: isize = -1;
 
+// AppleSMC reports 0 for automatic and 3 when macOS owns the fan (e.g. M4 Max).
+fn is_automatic(mode: Option<f64>) -> bool {
+    matches!(mode, Some(0.0 | 3.0))
+}
+
 // Raw values are shared with FanResult in FanService.swift.
 #[repr(i32)]
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -92,7 +97,7 @@ impl<H: Hardware> Controller<H> {
                 .ok_or(FanResult::Unavailable)
         };
         let target = match self.hardware.mode(index) {
-            Some(0.0) => -1,
+            mode if is_automatic(mode) => -1,
             Some(1.0) => read("Tg")?.round() as i32,
             _ => return Err(FanResult::Unavailable),
         };
@@ -176,13 +181,19 @@ impl<H: Hardware> Controller<H> {
     fn restore(&mut self, index: usize) -> Result<(), FanResult> {
         // Cleanup has its own budget even if the original command expired.
         let until = Instant::now() + Duration::from_millis(450);
-        if !self.retry(until, 5, 50, |hw| {
-            hw.set_mode(index, false) && hw.mode(index) == Some(0.)
-        }) {
+        let mut mode = self.hardware.mode(index);
+        if !is_automatic(mode)
+            && !self.retry(until, 5, 50, |hw| {
+                hw.set_mode(index, false);
+                mode = hw.mode(index);
+                is_automatic(mode)
+            })
+        {
             return Err(FanResult::RestoreFailed);
         }
         self.controlled.retain(|&i| i != index);
-        let cleared = self.retry(until, 4, 40, |hw| hw.set_target(index, 0));
+        // Once macOS has reclaimed the fan, its target belongs to the system.
+        let cleared = mode == Some(3.) || self.retry(until, 4, 40, |hw| hw.set_target(index, 0));
         self.release_override(false)?;
         if cleared {
             Ok(())
@@ -203,7 +214,9 @@ impl<H: Hardware> Controller<H> {
             return Ok(());
         }
         let until = Instant::now() + Duration::from_millis(300);
-        if !self.retry(until, 5, 50, |hw| hw.set_override(false)) {
+        if !self.retry(until, 5, 50, |hw| {
+            hw.set_override(false) && hw.value("Ftst") == Some(0.)
+        }) {
             return Err(FanResult::RestoreFailed);
         }
         self.owns_override = false;
@@ -285,6 +298,7 @@ mod tests {
     struct Fake {
         override_mode: Option<bool>,
         manual: [bool; 2],
+        idle_mode: u8,
         target: [Option<u32>; 2],
         stopped: bool,
         ignore_writes: bool,
@@ -309,7 +323,11 @@ mod tests {
             }
         }
         fn mode(&self, i: usize) -> Option<f64> {
-            Some(u8::from(self.manual[i]) as f64)
+            Some(if self.manual[i] {
+                1.
+            } else {
+                self.idle_mode.into()
+            })
         }
         fn set_mode(&mut self, i: usize, manual: bool) -> bool {
             self.mode_attempts += 1;
@@ -322,7 +340,9 @@ mod tests {
         }
         fn set_override(&mut self, enabled: bool) -> bool {
             self.writes.push(format!("override {enabled}"));
-            self.override_mode = Some(enabled);
+            if !self.ignore_writes {
+                self.override_mode = Some(enabled);
+            }
             true
         }
         fn set_target(&mut self, i: usize, rpm: u32) -> bool {
@@ -340,6 +360,65 @@ mod tests {
     fn mock() -> Controller<Fake> {
         Controller::new(Fake::default())
     }
+
+    #[test]
+    fn system_mode_allows_probe_manual_full_speed_and_restore() {
+        let mut c = mock();
+        c.hardware.idle_mode = 3;
+        c.hardware.override_mode = Some(false);
+        for id in [0, 1] {
+            assert_eq!(c.inspect(id).unwrap().target, -1);
+        }
+        assert!(c.hardware.writes.is_empty());
+        assert!(c.set(0, 2200));
+        assert_eq!(c.inspect(0).unwrap().target, 2200);
+        assert!(c.set(1, 4600));
+        assert_eq!(c.inspect(1).unwrap().target, 4600);
+        assert!(c.set(0, AUTOMATIC));
+        assert_eq!(c.inspect(0).unwrap().target, -1);
+        assert_eq!(c.hardware.override_mode, Some(true));
+        c.restore_all();
+        assert_eq!(c.hardware.manual, [false, false]);
+        assert_eq!(c.hardware.override_mode, Some(false));
+        assert!(c.controlled.is_empty());
+    }
+
+    #[test]
+    fn system_reclaimed_fan_needs_no_further_fan_writes() {
+        let mut c = mock();
+        assert!(c.set(0, 2300));
+        c.hardware.manual[0] = false;
+        c.hardware.idle_mode = 3;
+        c.hardware.writes.clear();
+        assert!(c.set(0, AUTOMATIC));
+        assert!(c.hardware.writes.is_empty());
+        assert!(c.controlled.is_empty());
+    }
+
+    #[test]
+    fn ignored_override_release_is_reported_and_retried_on_disconnect() {
+        let mut c = mock();
+        c.hardware.idle_mode = 3;
+        c.hardware.override_mode = Some(false);
+        assert!(c.set(0, 2200));
+        c.hardware.ignore_writes = true;
+        assert_eq!(c.restore(0), Err(FanResult::RestoreFailed));
+        assert!(c.owns_override);
+        c.hardware.ignore_writes = false;
+        c.restore_all();
+        assert_eq!(c.hardware.override_mode, Some(false));
+        assert!(!c.owns_override);
+    }
+
+    #[test]
+    fn unknown_mode_cannot_start_manual_control() {
+        let mut c = mock();
+        c.hardware.idle_mode = 2;
+        assert!(matches!(c.inspect(0), Err(FanResult::Unavailable)));
+        assert!(!c.set(0, 2200));
+        assert!(c.hardware.writes.is_empty());
+    }
+
     #[test]
     fn probe_is_read_only_and_reports_the_correct_fan() {
         let mut c = mock();
