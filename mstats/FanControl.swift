@@ -21,23 +21,24 @@ enum FanResponse {
 final class FanChannel {
     private struct Request {
         let id: Int
-        let rpm: Int?
+        var rpm: Int?
         let finish: (FanResponse) -> Void
     }
-    private enum Phase { case probe, recovering, retry, write }
+    private enum Phase { case probe, recovering, retry, write(deadline: UInt64) }
 
     private let connect: () -> NSXPCConnection?
     private let probeTimeout: DispatchTimeInterval
     private let writeTimeout: DispatchTimeInterval
     private let repair: (@MainActor () async -> Bool)?
     private var connection: NSXPCConnection?
+    var onClose: (() -> Void)?
     private var hasReply = false
     private var requests = [Request]()
     private var phase = Phase.probe
     private var token = UUID()
 
     init(probeTimeout: DispatchTimeInterval = .milliseconds(2500),
-         writeTimeout: DispatchTimeInterval = .seconds(18),
+         writeTimeout: DispatchTimeInterval = .seconds(22),
          repair: (@MainActor () async -> Bool)? = nil,
          connect: @escaping () -> NSXPCConnection? = FanChannel.systemConnection) {
         self.probeTimeout = probeTimeout
@@ -83,12 +84,21 @@ final class FanChannel {
         if requests.count == 1 { probe() }
     }
 
+    // Keep one outstanding selection per fan, even while the helper is waiting for macOS.
+    func revise(id: Int, rpm: Int) {
+        guard let index = requests.firstIndex(where: { $0.id == id && $0.rpm != nil }) else { return }
+        requests[index].rpm = rpm
+        if index == 0, case .write(let deadline) = phase {
+            proxy()?.revise(id, rpm: rpm, deadline: deadline)
+        }
+    }
+
     private func probe(retrying: Bool = false) {
-        guard let request = requests.first else { return }
+        guard let id = requests.first?.id else { return }
         guard let remote = proxy() else { cancel(.disconnected); return }
         let deadline = DispatchTime.now() + probeTimeout
         let token = wait(retrying ? .retry : .probe, until: deadline)
-        remote.inspect(request.id) { [weak self] code, actual, minimum, maximum, target in
+        remote.inspect(id) { [weak self] code, actual, minimum, maximum, target in
             DispatchQueue.main.async {
                 guard let self, self.token == token else { return }
                 guard DispatchTime.now() < deadline else { self.failed(.timedOut); return }
@@ -96,8 +106,8 @@ final class FanChannel {
                 let result = FanResult(rawValue: code) ?? .unavailable
                 if result != .applied {
                     self.complete(.result(result))
-                } else if let rpm = request.rpm {
-                    self.apply(request.id, rpm: rpm)
+                } else if let rpm = self.requests.first?.rpm {
+                    self.apply(id, rpm: rpm)
                 } else {
                     let status = FanStatus(rpm: actual, minimum: minimum, maximum: maximum, target: target)
                     self.complete(.status(status))
@@ -109,12 +119,18 @@ final class FanChannel {
     private func apply(_ id: Int, rpm: Int) {
         guard let remote = proxy() else { cancel(.disconnected); return }
         let deadline = DispatchTime.now() + writeTimeout
-        let token = wait(.write, until: deadline)
-        remote.apply(id, rpm: rpm, deadline: deadline.uptimeNanoseconds) { [weak self] code in
+        let token = wait(.write(deadline: deadline.uptimeNanoseconds), until: deadline)
+        remote.apply(id, rpm: rpm, deadline: deadline.uptimeNanoseconds) { [weak self] code, attempted in
             DispatchQueue.main.async {
                 guard let self, self.token == token else { return }
                 guard DispatchTime.now() < deadline else { self.cancel(.timedOut); return }
-                self.complete(.result(FanResult(rawValue: code) ?? .unavailable))
+                let result = FanResult(rawValue: code) ?? .unavailable
+                // A change can arrive just after the controller has committed its target.
+                if attempted != self.requests.first?.rpm && result != .restoreFailed {
+                    self.probe()
+                } else {
+                    self.complete(.result(result))
+                }
             }
         }
     }
@@ -131,7 +147,7 @@ final class FanChannel {
 
     // Retry only a read. A lost write reply does not mean the fan ignored it.
     private func failed(_ response: FanResponse) {
-        guard phase == .probe, !requests.isEmpty else { cancel(response); return }
+        guard case .probe = phase, !requests.isEmpty else { cancel(response); return }
         switch response {
         case .disconnected:
             // A previous session may still be returning its fans to the system.
@@ -176,6 +192,7 @@ final class FanChannel {
         connection?.invalidate()
         connection = nil
         hasReply = false
+        onClose?()
     }
 
     func disconnect() {
@@ -263,10 +280,17 @@ final class FanControl: ObservableObject {
     @Published private(set) var needsRepair = false
     @Published private(set) var registering = false
     private let channel: FanChannel
+    private var checking = Set<Int>()
+    private var lastRecovery = [Int: DispatchTime]()
     private lazy var requirement = FanServiceIdentity.requirement(for: FanServiceIdentity.helper)
 
     init(channel: FanChannel = FanChannel(repair: FanControl.repairIfEnabled)) {
         self.channel = channel
+        channel.onClose = { [weak self] in
+            self?.confirmed.removeAll()
+            self?.lastRecovery.removeAll()
+            self?.checking.removeAll()
+        }
     }
 
     @MainActor private static func repairIfEnabled() async -> Bool {
@@ -314,33 +338,61 @@ final class FanControl: ObservableObject {
 
     func isPending(_ fan: Fan) -> Bool { pending[fan.id] != nil }
 
-    func pendingRPM(for fan: Fan) -> Int? {
-        guard let rpm = pending[fan.id], let range = fan.range, Fan.manualRange(in: range).contains(rpm) else { return nil }
-        return rpm
-    }
-
-    // Show verified settings immediately, without restarting the power timer.
+    // Controls show the requested setting. The RPM readout always uses the hardware sample.
     func target(for fan: Fan) -> Int? {
-        guard let rpm = confirmed[fan.id] else { return fan.manualTarget }
+        guard let rpm = pending[fan.id] ?? confirmed[fan.id] else { return fan.manualTarget }
         return rpm == FanServiceIdentity.automatic ? nil : rpm
     }
 
-    func receivedSample() {
-        if !confirmed.isEmpty { confirmed.removeAll() }
+    // Use the existing power samples to notice a handoff. Recheck with the helper
+    // before reacting, since a sample can predate the last successful write.
+    func receivedSample(_ fans: [Fan]) {
+        for fan in fans {
+            let id = fan.id
+            guard let target = confirmed[id], pending[id] == nil else { continue }
+            if target == FanServiceIdentity.automatic {
+                confirmed[id] = nil
+                continue
+            }
+            guard fan.manualTarget != target, checking.insert(id).inserted else { continue }
+            channel.send(id: id, rpm: nil) { [weak self] response in
+                guard let self else { return }
+                self.checking.remove(id)
+                guard self.confirmed[id] == target, self.pending[id] == nil,
+                      case .status(let status) = response, status.target != target else { return }
+                // Like fans, stop contesting a second firmware handoff within ten seconds.
+                let repeated = self.lastRecovery[id].map { DispatchTime.now() < $0 + .seconds(10) } ?? false
+                self.submit(fan, rpm: repeated ? nil : target, recovering: true)
+            }
+        }
     }
 
     func set(_ fan: Fan, rpm: Int?) {
-        guard !registering, !isPending(fan) else { return }
+        lastRecovery.removeValue(forKey: fan.id)
+        submit(fan, rpm: rpm, recovering: false)
+    }
+
+    private func submit(_ fan: Fan, rpm: Int?, recovering: Bool) {
+        guard !registering else { return }
         error = nil
         needsRepair = false
         let target = rpm ?? FanServiceIdentity.automatic
-        pending[fan.id] = target
+        if pending.updateValue(target, forKey: fan.id) != nil {
+            channel.revise(id: fan.id, rpm: target)
+            return
+        }
         channel.send(id: fan.id, rpm: target) { [weak self] response in
-            guard let self else { return }
-            self.pending[fan.id] = nil
+            guard let self, let target = self.pending.removeValue(forKey: fan.id) else { return }
             switch response {
             case .result(.applied):
                 self.confirmed[fan.id] = target
+                if recovering && target == (rpm ?? FanServiceIdentity.automatic) {
+                    if rpm == nil {
+                        self.error = "\(fan.name)连续被系统接管，已恢复自动模式"
+                    } else {
+                        self.lastRecovery[fan.id] = .now()
+                    }
+                }
                 self.needsRepair = false
             case .timedOut, .disconnected:
                 self.refresh()
@@ -354,15 +406,26 @@ final class FanControl: ObservableObject {
                 }
             case .result(.invalid):
                 self.error = "\(fan.name)目标转速超出硬件范围"
+            case .result(.inUse):
+                self.confirmed[fan.id] = nil
+                self.error = "其他程序正在控制风扇，请先将其切回自动模式"
+            case .result(.previousKept):
+                if recovering { self.confirmed[fan.id] = nil }
+                self.error = "\(fan.name)未接受新转速，已保留原目标"
             case .result(.modeRejected):
+                self.confirmed[fan.id] = nil
                 self.error = "\(fan.name)未能切换到手动模式"
             case .result(.targetRejected):
+                self.confirmed[fan.id] = FanServiceIdentity.automatic
                 self.error = "\(fan.name)未接受目标转速，已切回自动模式"
             case .result(.restoreFailed):
+                self.confirmed[fan.id] = nil
                 self.error = "\(fan.name)无法确认已恢复自动模式，请检查转速并重试"
             case .result(.expired):
+                self.confirmed[fan.id] = nil
                 self.error = "\(fan.name)调节请求已过期，请重试"
             case .result(.unavailable), .status:
+                self.confirmed[fan.id] = nil
                 self.error = "\(fan.name)控制器暂时不可用"
             }
         }
@@ -371,7 +434,6 @@ final class FanControl: ObservableObject {
     func disconnect() {
         channel.disconnect()
         pending.removeAll()
-        confirmed.removeAll()
         error = nil
     }
 }

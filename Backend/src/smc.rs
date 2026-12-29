@@ -32,6 +32,20 @@ struct Message {
 }
 const _: () = assert!(size_of::<Message>() == 80);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SmcError {
+    Busy,
+    Rejected,
+}
+
+fn check_result(status: i32, result: u8) -> Result<(), SmcError> {
+    match (status, result) {
+        (0, 0) => Ok(()),
+        (0, 0x82 | 0x86) => Err(SmcError::Busy),
+        _ => Err(SmcError::Rejected),
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Key {
     code: u32,
@@ -62,7 +76,7 @@ impl Smc {
         let status = unsafe { IOServiceOpen(service.0, mach_task_self_, 0, &mut handle) };
         (status == 0).then(|| Self(handle))
     }
-    fn call(&self, input: &Message) -> Option<Message> {
+    fn call(&self, input: &Message) -> Result<Message, SmcError> {
         let mut len = size_of::<Message>();
         let mut out = Message::default();
         let status = unsafe {
@@ -75,55 +89,63 @@ impl Smc {
                 &mut len,
             )
         };
-        (status == 0 && out.result == 0).then_some(out)
+        check_result(status, out.result)?;
+        Ok(out)
     }
-    pub fn key(&self, name: &str) -> Option<Key> {
-        let code = u32::from_be_bytes(name.as_bytes().try_into().ok()?);
+    fn lookup(&self, name: &str) -> Result<Key, SmcError> {
+        let code = u32::from_be_bytes(name.as_bytes().try_into().map_err(|_| SmcError::Rejected)?);
         let result = self.call(&Message {
             key: code,
             command: 9,
             ..Message::default()
         })?;
-        (result.size > 0).then_some(Key {
-            code,
-            kind: result.kind,
-            size: result.size,
-        })
+        (result.size > 0)
+            .then_some(Key {
+                code,
+                kind: result.kind,
+                size: result.size,
+            })
+            .ok_or(SmcError::Rejected)
+    }
+    pub fn key(&self, name: &str) -> Option<Key> {
+        self.lookup(name).ok()
     }
     pub fn read(&self, key: Key) -> Option<f64> {
-        let out = self.call(&Message {
-            key: key.code,
-            size: key.size,
-            kind: key.kind,
-            command: 5,
-            ..Message::default()
-        })?;
+        let out = self
+            .call(&Message {
+                key: key.code,
+                size: key.size,
+                kind: key.kind,
+                command: 5,
+                ..Message::default()
+            })
+            .ok()?;
         decode(key.kind, out.words[0]).filter(|v| v.is_finite())
     }
     pub fn value(&self, name: &str) -> Option<f64> {
         self.read(self.key(name)?)
     }
-    pub fn mode_suffix(&self) -> &'static str {
-        if self.key("F0md").is_some() {
-            "md"
-        } else {
-            "Md"
-        }
+    pub fn mode_key(&self, index: usize) -> Option<Key> {
+        ["md", "Md"].into_iter().find_map(|suffix| {
+            self.key(&format!("F{index}{suffix}"))
+                .filter(|&key| self.read(key).is_some())
+        })
     }
 
     #[cfg(feature = "fan-helper")]
-    pub fn write(&self, name: &str, word: u32) -> bool {
-        let Some(k) = self.key(name) else {
-            return false;
-        };
+    pub fn write(&self, name: &str, word: u32) -> Result<(), SmcError> {
+        self.write_key(self.lookup(name)?, word)
+    }
+    #[cfg(feature = "fan-helper")]
+    pub fn write_key(&self, key: Key, word: u32) -> Result<(), SmcError> {
         let mut msg = Message {
-            key: k.code,
-            size: k.size,
+            key: key.code,
+            size: key.size,
             command: 6,
             ..Message::default()
         };
         msg.words[0] = word;
-        self.call(&msg).is_some()
+        self.call(&msg).map(|_| ())
     }
     #[cfg(feature = "fan-helper")]
     pub fn target(&self, id: usize, rpm: u32) -> bool {
@@ -136,7 +158,7 @@ impl Smc {
             b"fpe2" if rpm <= u16::MAX as u32 / 4 => ((rpm * 4) as u16).to_be() as u32,
             _ => return false,
         };
-        self.write(&name, word)
+        self.write_key(key, word).is_ok()
     }
 }
 
@@ -144,7 +166,7 @@ fn decode(kind: u32, word: u32) -> Option<f64> {
     let half = u16::from_be(word as u16);
     match &kind.to_be_bytes() {
         b"flt " => Some(f32::from_bits(word) as f64),
-        b"ui8 " => Some((word & 255) as f64),
+        b"ui8 " | b"flag" => Some((word & 255) as f64),
         b"ui16" => Some(half as f64),
         b"ui32" => Some(u32::from_be(word) as f64),
         b"fpe2" => Some(half as f64 / 4.0),
@@ -155,7 +177,20 @@ fn decode(kind: u32, word: u32) -> Option<f64> {
 
 #[cfg(test)]
 #[test]
+fn only_smc_busy_codes_after_successful_io_are_retryable() {
+    assert_eq!(check_result(0, 0), Ok(()));
+    for code in [0x82, 0x86] {
+        assert_eq!(check_result(0, code), Err(SmcError::Busy));
+        assert_eq!(check_result(-1, code), Err(SmcError::Rejected));
+    }
+    assert_eq!(check_result(-1, 0), Err(SmcError::Rejected));
+    assert_eq!(check_result(0, 0x84), Err(SmcError::Rejected));
+}
+
+#[cfg(test)]
+#[test]
 fn smc_encoding() {
+    assert_eq!(decode(u32::from_be_bytes(*b"flag"), 0xFF03), Some(3.0));
     assert_eq!(
         decode(u32::from_be_bytes(*b"flt "), 12.5_f32.to_bits()),
         Some(12.5)

@@ -84,9 +84,8 @@ private struct FanRow: View {
                 HStack(spacing: 8) {
                     Text(fan.name)
                     Spacer(minLength: 2)
-                    if control.isPending(fan) { ProgressView().controlSize(.small) }
                     Picker("风扇模式", selection: Binding(get: { mode }, set: { selection in
-                        // Publish the pending state after the segmented picker finishes its update.
+                        // Publish the selection after SwiftUI finishes updating the picker.
                         DispatchQueue.main.async { choose(selection, in: range) }
                     })) {
                         Text("自动").tag(Mode.automatic)
@@ -100,7 +99,7 @@ private struct FanRow: View {
                 if mode == .manual, let rpm = control.target(for: fan) {
                     let manual = Fan.manualRange(in: range)
                     if manual.lowerBound < manual.upperBound {
-                        FanSpeedSlider(name: fan.name, range: manual, rpm: control.pendingRPM(for: fan) ?? rpm) {
+                        FanSpeedSlider(name: fan.name, range: manual, rpm: rpm) {
                             control.set(fan, rpm: $0)
                         }
                     } else {
@@ -113,7 +112,6 @@ private struct FanRow: View {
                 }
             }
         }
-        .disabled(control.isPending(fan))
     }
 
     private func choose(_ mode: Mode, in range: ClosedRange<Int>) {

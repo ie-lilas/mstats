@@ -252,12 +252,11 @@ impl Thermal {
         let smc = &self.smc;
         let keys = self.fans.get_or_init(|| {
             let count = smc.value("FNum").unwrap_or_default() as i32;
-            let suffix = smc.mode_suffix();
             (0..count)
                 .filter_map(|i| {
                     let key = |tail: &str| smc.key(&format!("F{i}{tail}"));
                     let speed = key("Ac")?;
-                    let mode = key(suffix).filter(|&k| smc.read(k).is_some());
+                    let mode = smc.mode_key(i as usize);
                     let target = key("Tg");
                     let maximum = key("Mx").and_then(|k| smc.read(k)).map_or(-1, |v| v as i32);
                     let minimum = mode

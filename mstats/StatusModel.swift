@@ -90,7 +90,7 @@ final class StatusModel: ObservableObject {
         guard monitor == nil else { return }
         monitor = Monitor(queue: Self.queue, intervals: intervals) { [weak self] samples in
             for (section, readings) in samples { self?[section].readings = readings }
-            if samples[.power] != nil { self?.fans.receivedSample() }
+            if let power = samples[.power] { self?.fans.receivedSample(power.fans) }
         }
         network.update(network.reading, visible: false)
     }

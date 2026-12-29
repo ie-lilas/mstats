@@ -85,6 +85,55 @@ final class FanTests: XCTestCase {
     }
 
     @MainActor
+    func testStoppedFanSliderAcceptsInputBeforeServiceReplies() async throws {
+        let range = 1000...5777
+        let fan = Fan(id: 0, name: "左风扇", rpm: 0, range: range, manualTarget: nil)
+        let helper = FakeHelper(writeDelay: .milliseconds(800))
+        let control = FanControl(channel: helper.channel(writeTimeout: .seconds(2)))
+        control.access = .enabled
+        let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 261, height: 120),
+                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        let host = NSHostingView(rootView: FanControls(fans: [fan], control: control)
+            .frame(width: 261, height: 120, alignment: .bottom))
+        window.contentView = host
+        window.orderFront(nil)
+        defer { control.disconnect(); window.orderOut(nil) }
+        try await Task.sleep(nanoseconds: 100_000_000)
+
+        let initial = fan.manualSpeed(in: range)
+        let started = expectation(description: "Manual speed sent to helper")
+        helper.onWrite = { _ in started.fulfill() }
+        control.set(fan, rpm: initial)
+        await fulfillment(of: [started], timeout: 1)
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertTrue(control.isPending(fan))
+        // The slider occupies the bottom 22 points of the hosted controls.
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = NSEvent.mouseEvent(with: type, location: NSPoint(x: 150, y: 11), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                eventNumber: 1, clickCount: 1, pressure: 1)!
+            window.sendEvent(event)
+        }
+        XCTAssertGreaterThan(try XCTUnwrap(control.target(for: fan)), initial)
+        XCTAssertTrue(control.isPending(fan))
+
+        func modePicker(in view: NSView) -> NSSegmentedControl? {
+            if let picker = view as? NSSegmentedControl { return picker }
+            return view.subviews.compactMap { modePicker(in: $0) }.first
+        }
+        if let picker = modePicker(in: host) {
+            XCTAssertTrue(picker.isEnabled)
+            XCTAssertEqual(picker.selectedSegment, 1)
+            picker.selectedSegment = 0
+            XCTAssertTrue(picker.sendAction(picker.action, to: picker.target))
+            try await Task.sleep(nanoseconds: 100_000_000)
+            XCTAssertNil(control.target(for: fan))
+            XCTAssertTrue(control.isPending(fan))
+        }
+    }
+
+    @MainActor
     func testSliderOnlyCommitsChangedSpeedOnRelease() async throws {
         var commits = [Int]()
         let slider = FanSpeedSlider(name: "风扇", range: 1000...3624, rpm: 1000) { commits.append($0) }
@@ -297,7 +346,7 @@ final class FanTests: XCTestCase {
     }
 
     @MainActor
-    func testLateWriteReplyCannotReplaceTimeoutOrRestartSpinner() async throws {
+    func testLateWriteReplyCannotReplaceTimeoutOrRestorePendingTarget() async throws {
         let helper = FakeHelper(writeDelay: .milliseconds(360))
         let control = FanControl(channel: helper.channel(repair: { XCTFail("Never replay a write"); return false }))
         control.set(left, rpm: 1700)
@@ -322,21 +371,112 @@ final class FanTests: XCTestCase {
         XCTAssertTrue(helper.writes.isEmpty)
         let control = FanControl(channel: channel)
         control.set(left, rpm: 1400)
-        control.set(left, rpm: 1500)
-        XCTAssertEqual(control.pendingRPM(for: left), 1400)
-        try await Task.sleep(nanoseconds: 200_000_000)
-        XCTAssertNil(control.pendingRPM(for: left))
-        XCTAssertFalse(control.isPending(left))
         XCTAssertEqual(control.target(for: left), 1400)
-        XCTAssertEqual(helper.writes, [1400])
+        control.set(left, rpm: 4000)
+        XCTAssertEqual(control.target(for: left), 4000)
+        control.set(left, rpm: 1500)
+        control.receivedSample([left])
+        XCTAssertTrue(control.isPending(left))
+        XCTAssertEqual(control.target(for: left), 1500)
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertFalse(control.isPending(left))
+        XCTAssertEqual(control.target(for: left), 1500)
+        XCTAssertEqual(helper.writes, [1500])
         XCTAssertNil(control.error)
-        control.receivedSample()
-        XCTAssertNil(control.target(for: left))
+        control.receivedSample([left])
+        _ = await send(channel, id: 0, rpm: nil)
+        XCTAssertEqual(control.target(for: left), 1500)
+        XCTAssertEqual(helper.writes, [1500])
         control.set(left, rpm: nil)
         try await Task.sleep(nanoseconds: 200_000_000)
-        XCTAssertEqual(helper.writes, [1400, -1])
+        XCTAssertEqual(helper.writes, [1500, -1])
         XCTAssertFalse(control.needsRepair)
         XCTAssertNil(control.target(for: left))
+    }
+
+    @MainActor
+    func testReapplyOnlyReclaimedFanAndReleaseAfterSecondHandoff() async {
+        let helper = FakeHelper()
+        let channel = helper.channel()
+        let control = FanControl(channel: channel)
+        control.set(left, rpm: 2000)
+        control.set(right, rpm: 3100)
+        _ = await send(channel, id: 1, rpm: nil)
+        let rightSample = Fan(id: 1, name: "右风扇", rpm: 0, range: right.range, manualTarget: 3100)
+        for expected in [2000, FanServiceIdentity.automatic] {
+            helper.targets[left.id] = nil
+            control.receivedSample([left, rightSample])
+            control.receivedSample([left, rightSample])
+            _ = await send(channel, id: 0, rpm: nil)
+            _ = await send(channel, id: 0, rpm: nil)
+            XCTAssertEqual(helper.targets[left.id], expected)
+            XCTAssertEqual(control.target(for: right), 3100)
+        }
+        XCTAssertEqual(helper.writes, [2000, 3100, 2000, FanServiceIdentity.automatic])
+        XCTAssertNil(control.target(for: left))
+        XCTAssertTrue(control.error?.contains("自动模式") == true)
+    }
+
+    @MainActor
+    func testAutomaticWinsDuringRecheckAndDisconnectForgetsTargets() async {
+        let helper = FakeHelper()
+        let channel = helper.channel()
+        let control = FanControl(channel: channel)
+        control.set(left, rpm: 2000)
+        control.set(right, rpm: 3100)
+        _ = await send(channel, id: 1, rpm: nil)
+        helper.targets[left.id] = nil
+        control.receivedSample([left])
+        control.set(left, rpm: nil)
+        _ = await send(channel, id: 0, rpm: nil)
+        control.disconnect()
+        control.receivedSample([left, right])
+        XCTAssertEqual(helper.writes, [2000, 3100, FanServiceIdentity.automatic])
+        XCTAssertNil(control.target(for: left))
+        XCTAssertNil(control.target(for: right))
+    }
+
+    @MainActor
+    func testReturningToAutoDuringProbeSkipsManualWrite() async {
+        let helper = FakeHelper()
+        let channel = helper.channel()
+        let control = FanControl(channel: channel)
+        control.set(left, rpm: 1700)
+        control.set(left, rpm: nil)
+        XCTAssertNil(control.target(for: left))
+        _ = await send(channel, id: 0, rpm: nil)
+        XCTAssertFalse(control.isPending(left))
+        XCTAssertNil(control.error)
+        XCTAssertEqual(helper.writes, [FanServiceIdentity.automatic])
+    }
+
+    @MainActor
+    func testOldReplyKeepsNewestTargetAndQueuedFanWritesOnlyOnce() async {
+        let helper = FakeHelper(writeDelay: .milliseconds(100))
+        let channel = helper.channel(writeTimeout: .seconds(1))
+        let control = FanControl(channel: channel)
+        helper.onWrite = { [self] id in
+            if helper.writes.count == 1 {
+                control.set(left, rpm: 2000)
+                control.set(left, rpm: 4000)
+                control.set(right, rpm: 2400)
+            } else if id == left.id {
+                XCTAssertTrue(control.isPending(left))
+                XCTAssertEqual(control.target(for: left), 4000)
+            }
+        }
+        defer { helper.onWrite = nil }
+        control.set(left, rpm: 1700)
+        control.set(right, rpm: 2100)
+        _ = await send(channel, id: 0, rpm: nil)
+        XCTAssertEqual(helper.writes, [1700, 4000, 2400])
+        XCTAssertEqual(helper.events, ["inspect 0", "apply 0", "revise 0 2000", "revise 0 4000", "reply 0",
+                                       "inspect 0", "apply 0", "reply 0", "inspect 1", "apply 1", "reply 1", "inspect 0"])
+        XCTAssertEqual(control.target(for: left), 4000)
+        XCTAssertEqual(control.target(for: right), 2400)
+        XCTAssertFalse(control.isPending(left))
+        XCTAssertFalse(control.isPending(right))
+        XCTAssertNil(control.error)
     }
 
     @MainActor
@@ -359,6 +499,7 @@ final class FanTests: XCTestCase {
         let helper = FakeHelper(result: .modeRejected)
         let control = FanControl(channel: helper.channel())
         control.set(left, rpm: 1500)
+        XCTAssertEqual(control.target(for: left), 1500)
         try await Task.sleep(nanoseconds: 250_000_000)
         XCTAssertFalse(control.isPending(left))
         XCTAssertTrue(control.error?.contains("手动模式") == true)
@@ -375,6 +516,8 @@ private final class FakeHelper: NSObject, NSXPCListenerDelegate, FanService {
     private let writeDelay: DispatchTimeInterval
     private let result: FanResult
     private var rejectFirstConnection: Bool
+    var targets = [Int: Int]()
+    private var activeWrite: (id: Int, deadline: UInt64)?
     var onWrite: ((Int) -> Void)?
     private(set) var connections = 0
     private(set) var events = [String]()
@@ -416,20 +559,32 @@ private final class FakeHelper: NSObject, NSXPCListenerDelegate, FanService {
         DispatchQueue.main.async {
             self.events.append("inspect \(id)")
             DispatchQueue.main.asyncAfter(deadline: .now() + self.readDelay) {
-                reply(FanResult.applied.rawValue, 1100, 1000, 4000, -1)
+                reply(FanResult.applied.rawValue, 1100, 1000, 4000, self.targets[id] ?? FanServiceIdentity.automatic)
             }
         }
     }
 
-    func apply(_ id: Int, rpm: Int, deadline: UInt64, reply: @escaping (Int) -> Void) {
+    func apply(_ id: Int, rpm: Int, deadline: UInt64, reply: @escaping (Int, Int) -> Void) {
         DispatchQueue.main.async {
             self.events.append("apply \(id)")
+            self.activeWrite = (id, deadline)
             self.writes.append(rpm)
             self.onWrite?(id)
             DispatchQueue.main.asyncAfter(deadline: .now() + self.writeDelay) {
                 self.events.append("reply \(id)")
-                reply(self.result.rawValue)
+                self.activeWrite = nil
+                if self.result == .applied { self.targets[id] = rpm }
+                reply(self.result.rawValue, rpm)
             }
+        }
+    }
+
+    // Simulate a controller that already committed the original speed before the revision arrived.
+    func revise(_ id: Int, rpm: Int, deadline: UInt64) {
+        DispatchQueue.main.async {
+            XCTAssertEqual(self.activeWrite?.id, id)
+            XCTAssertEqual(self.activeWrite?.deadline, deadline)
+            self.events.append("revise \(id) \(rpm)")
         }
     }
 }

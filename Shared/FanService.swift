@@ -4,12 +4,14 @@ import Security
 
 @objc(FanService) protocol FanService {
     func inspect(_ id: Int, reply: @escaping (Int, Int, Int, Int, Int) -> Void)
-    func apply(_ id: Int, rpm: Int, deadline: UInt64, reply: @escaping (Int) -> Void)
+    @objc(applyFan:rpm:deadline:reply:)
+    func apply(_ id: Int, rpm: Int, deadline: UInt64, reply: @escaping (Int, Int) -> Void)
+    func revise(_ id: Int, rpm: Int, deadline: UInt64)
 }
 
 // The helper returns the matching FanResult from the Rust controller.
 enum FanResult: Int {
-    case applied, invalid, unavailable, modeRejected, targetRejected, restoreFailed, expired
+    case applied, invalid, unavailable, modeRejected, targetRejected, restoreFailed, expired, inUse, previousKept
 }
 
 enum FanServiceIdentity {

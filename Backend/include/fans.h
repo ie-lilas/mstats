@@ -12,7 +12,9 @@ typedef struct {
 } MSFanState;
 
 int32_t ms_fans_inspect(const MSFanController *, intptr_t id, MSFanState *);
-int32_t ms_fans_set(MSFanController *, intptr_t id, intptr_t rpm, uint32_t remaining_ms);
+// read_target is called synchronously until the target is committed. No context is retained.
+int32_t ms_fans_set(MSFanController *, intptr_t id, uint32_t remaining_ms,
+                    void *context, intptr_t (*read_target)(void *));
 void ms_fans_destroy(MSFanController *);
 
 #endif

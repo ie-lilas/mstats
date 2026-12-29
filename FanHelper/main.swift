@@ -1,8 +1,35 @@
 import Foundation
 
+// XPC receives replacements while the controller queue is waiting for AppleSMC.
+private final class FanCommand {
+    let id: Int
+    let deadline: UInt64
+    private let lock = NSLock()
+    private var requested: Int
+    private(set) var attempted: Int
+
+    init(_ id: Int, rpm: Int, deadline: UInt64) {
+        self.id = id
+        self.deadline = deadline
+        requested = rpm
+        attempted = rpm
+    }
+
+    func revise(_ rpm: Int) {
+        lock.withLock { requested = rpm }
+    }
+
+    // Only the controller queue reads and records the attempted target.
+    func read() -> Int {
+        attempted = lock.withLock { requested }
+        return attempted
+    }
+}
+
 private final class FanSession: NSObject, FanService {
     private let queue: DispatchQueue
     private var controller: OpaquePointer?
+    private var current: FanCommand?
 
     init(queue: DispatchQueue) {
         self.queue = queue
@@ -21,21 +48,35 @@ private final class FanSession: NSObject, FanService {
         }
     }
 
-    func apply(_ id: Int, rpm: Int, deadline: UInt64, reply: @escaping (Int) -> Void) {
+    func apply(_ id: Int, rpm: Int, deadline: UInt64, reply: @escaping (Int, Int) -> Void) {
+        let command = FanCommand(id, rpm: rpm, deadline: deadline)
+        current = command
         queue.async {
             guard let controller = self.controller else {
-                reply(FanResult.unavailable.rawValue)
+                reply(FanResult.unavailable.rawValue, rpm)
                 return
             }
             let now = DispatchTime.now().uptimeNanoseconds
             guard now < deadline else {
-                reply(FanResult.expired.rawValue)
+                reply(FanResult.expired.rawValue, rpm)
                 return
             }
-            // The controller bounds the time it waits for macOS to release the fan.
             let remaining = UInt32(clamping: (deadline - now) / 1_000_000)
-            reply(Int(ms_fans_set(controller, id, rpm, remaining)))
+            let context = Unmanaged.passUnretained(command).toOpaque()
+            let result = ms_fans_set(controller, id, remaining, context) { context in
+                Unmanaged<FanCommand>.fromOpaque(context!).takeUnretainedValue().read()
+            }
+            reply(Int(result), command.attempted)
         }
+    }
+
+    func revise(_ id: Int, rpm: Int, deadline: UInt64) {
+        guard let current, current.id == id, current.deadline == deadline else { return }
+        current.revise(rpm)
+    }
+
+    func cancelPending() {
+        current?.revise(FanServiceIdentity.automatic)
     }
 
     func close() {
@@ -57,7 +98,10 @@ private final class Listener: NSObject, NSXPCListenerDelegate {
             active = session
             connection.exportedInterface = NSXPCInterface(with: FanService.self)
             connection.exportedObject = session
-            connection.invalidationHandler = { [weak self] in self?.disconnected(session) }
+            connection.invalidationHandler = { [weak self] in
+                session.cancelPending()
+                self?.disconnected(session)
+            }
             connection.resume()
             return true
         }
