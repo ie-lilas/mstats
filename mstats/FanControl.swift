@@ -116,7 +116,7 @@ final class FanChannel {
         }
     }
 
-    private func apply(_ id: Int, rpm: Int) {
+    private func apply(_ id: Int, rpm: Int, confirmingRelease: Bool = false) {
         guard let remote = proxy() else { cancel(.disconnected); return }
         let deadline = DispatchTime.now() + writeTimeout
         let token = wait(.write(deadline: deadline.uptimeNanoseconds), until: deadline)
@@ -125,8 +125,12 @@ final class FanChannel {
                 guard let self, self.token == token else { return }
                 guard DispatchTime.now() < deadline else { self.cancel(.timedOut); return }
                 let result = FanResult(rawValue: code) ?? .unavailable
-                // A change can arrive just after the controller has committed its target.
-                if attempted != self.requests.first?.rpm && result != .restoreFailed {
+                // Cancelling a stopped fan can take longer than the helper's two-second
+                // release check. Only repeat an acknowledged, unconfirmed return to auto.
+                if result == .restoreFailed, attempted == FanServiceIdentity.automatic, !confirmingRelease {
+                    self.apply(id, rpm: FanServiceIdentity.automatic, confirmingRelease: true)
+                } else if attempted != self.requests.first?.rpm && result != .restoreFailed {
+                    // A change arrived just after the controller committed its target.
                     self.probe()
                 } else {
                     self.complete(.result(result))

@@ -437,6 +437,30 @@ final class FanTests: XCTestCase {
     }
 
     @MainActor
+    func testOnlyUnconfirmedAutoIsRepeatedOnce() async {
+        for success in [true, false] {
+            let helper = FakeHelper(result: .restoreFailed)
+            let channel = helper.channel()
+            let control = FanControl(channel: channel)
+            helper.onWrite = { [weak helper] _ in
+                if success && helper?.writes.count == 2 { helper?.result = .applied }
+            }
+            control.set(left, rpm: nil)
+            _ = await send(channel, id: 1, rpm: nil)
+            XCTAssertEqual(helper.writes, [FanServiceIdentity.automatic, FanServiceIdentity.automatic])
+            XCTAssertEqual(control.error == nil, success)
+            XCTAssertFalse(control.isPending(left))
+        }
+        let helper = FakeHelper(result: .restoreFailed)
+        let channel = helper.channel()
+        let control = FanControl(channel: channel)
+        control.set(left, rpm: 2000)
+        _ = await send(channel, id: 1, rpm: nil)
+        XCTAssertEqual(helper.writes, [2000])
+        XCTAssertNotNil(control.error)
+    }
+
+    @MainActor
     func testReturningToAutoDuringProbeSkipsManualWrite() async {
         let helper = FakeHelper()
         let channel = helper.channel()
@@ -514,7 +538,7 @@ private final class FakeHelper: NSObject, NSXPCListenerDelegate, FanService {
     private let listener = NSXPCListener.anonymous()
     var readDelay: DispatchTimeInterval
     private let writeDelay: DispatchTimeInterval
-    private let result: FanResult
+    var result: FanResult
     private var rejectFirstConnection: Bool
     var targets = [Int: Int]()
     private var activeWrite: (id: Int, deadline: UInt64)?
