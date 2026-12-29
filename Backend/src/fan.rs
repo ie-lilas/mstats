@@ -6,6 +6,9 @@ use std::{
 };
 
 const AUTOMATIC: isize = -1;
+const CONTROL_TIMEOUT_MS: u32 = 15_000;
+const MODE_POLL_MS: u64 = 100;
+const MODE_ATTEMPTS: usize = (CONTROL_TIMEOUT_MS as u64 / MODE_POLL_MS) as usize;
 
 // AppleSMC reports 0 for automatic and 3 when macOS owns the fan (e.g. M4 Max).
 fn is_automatic(mode: Option<f64>) -> bool {
@@ -158,7 +161,7 @@ impl<H: Hardware> Controller<H> {
         if self.retry(deadline, 2, 40, set) {
             return Ok(());
         }
-        // Some earlier controllers need time to release automatic control after Ftst is set.
+        // On M4 Max, macOS may take several seconds to yield a stopped fan after Ftst.
         match self.hardware.value("Ftst") {
             Some(0.) => {
                 if !self.retry(deadline, 4, 50, |hw| hw.set_override(true)) {
@@ -169,7 +172,7 @@ impl<H: Hardware> Controller<H> {
             Some(1.) => {}
             _ => return Err(FanResult::ModeRejected),
         }
-        if self.retry(deadline, 40, 100, set) {
+        if self.retry(deadline, MODE_ATTEMPTS, MODE_POLL_MS, set) {
             Ok(())
         } else if Instant::now() >= deadline {
             Err(FanResult::Expired)
@@ -215,7 +218,8 @@ impl<H: Hardware> Controller<H> {
         }
         let until = Instant::now() + Duration::from_millis(300);
         if !self.retry(until, 5, 50, |hw| {
-            hw.set_override(false) && hw.value("Ftst") == Some(0.)
+            hw.set_override(false);
+            hw.value("Ftst") == Some(0.)
         }) {
             return Err(FanResult::RestoreFailed);
         }
@@ -280,7 +284,8 @@ pub extern "C" fn ms_fans_set(
     rpm: isize,
     remaining_ms: u32,
 ) -> FanResult {
-    let deadline = Instant::now() + Duration::from_millis(remaining_ms.min(5000) as u64);
+    let deadline =
+        Instant::now() + Duration::from_millis(remaining_ms.min(CONTROL_TIMEOUT_MS) as u64);
     match session.0.apply(id, rpm, deadline) {
         Ok(()) => FanResult::Applied,
         Err(error) => error,
@@ -303,6 +308,7 @@ mod tests {
         stopped: bool,
         ignore_writes: bool,
         mode_attempts: usize,
+        busy_attempts: usize,
         reject_mode: bool,
         reject_target: bool,
         writes: Vec<String>,
@@ -331,7 +337,11 @@ mod tests {
         }
         fn set_mode(&mut self, i: usize, manual: bool) -> bool {
             self.mode_attempts += 1;
-            if self.reject_mode || (manual && self.override_mode == Some(false)) {
+            if self.reject_mode
+                || (manual
+                    && (self.mode_attempts <= self.busy_attempts
+                        || self.override_mode == Some(false)))
+            {
                 return false;
             }
             self.writes.push(format!("mode {i} {manual}"));
@@ -467,7 +477,21 @@ mod tests {
             c.apply(0, 1300, Instant::now() + Duration::from_secs(5)),
             Err(FanResult::ModeRejected)
         );
-        assert_eq!(c.hardware.mode_attempts, 42);
+        assert_eq!(c.hardware.mode_attempts, 2 + MODE_ATTEMPTS);
+        assert_eq!(c.hardware.override_mode, Some(false));
+    }
+
+    #[test]
+    fn system_can_take_more_than_five_seconds_to_yield_a_stopped_fan() {
+        let mut c = mock();
+        c.hardware.idle_mode = 3;
+        c.hardware.stopped = true;
+        c.hardware.override_mode = Some(false);
+        c.hardware.busy_attempts = 72;
+        assert!(c.set(0, 3000));
+        assert_eq!(c.hardware.mode_attempts, 73);
+        assert_eq!(c.hardware.target[0], Some(3000));
+        c.restore_all();
         assert_eq!(c.hardware.override_mode, Some(false));
     }
 

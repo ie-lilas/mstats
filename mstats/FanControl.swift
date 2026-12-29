@@ -16,25 +16,33 @@ enum FanResponse {
     case disconnected
 }
 
-// Only requests that completed a read-only handshake may send a write. All
-// callbacks and deadlines are resolved on the main queue, once per request.
+// Keep each probe and write together. The helper is serial, so a queued
+// request must not spend its probe timeout waiting for another fan's write.
 final class FanChannel {
     private struct Request {
-        let token = UUID()
+        let id: Int
+        let rpm: Int?
         let finish: (FanResponse) -> Void
     }
+    private enum Phase { case probe, recovering, retry, write }
 
     private let connect: () -> NSXPCConnection?
     private let probeTimeout: DispatchTimeInterval
     private let writeTimeout: DispatchTimeInterval
+    private let repair: (@MainActor () async -> Bool)?
     private var connection: NSXPCConnection?
-    private var requests = [Int: Request]()
+    private var hasReply = false
+    private var requests = [Request]()
+    private var phase = Phase.probe
+    private var token = UUID()
 
     init(probeTimeout: DispatchTimeInterval = .milliseconds(2500),
-         writeTimeout: DispatchTimeInterval = .seconds(6),
+         writeTimeout: DispatchTimeInterval = .seconds(18),
+         repair: (@MainActor () async -> Bool)? = nil,
          connect: @escaping () -> NSXPCConnection? = FanChannel.systemConnection) {
         self.probeTimeout = probeTimeout
         self.writeTimeout = writeTimeout
+        self.repair = repair
         self.connect = connect
     }
 
@@ -54,7 +62,7 @@ final class FanChannel {
             let interrupted = { [weak self, weak client] in
                 DispatchQueue.main.async {
                     guard let self, let client, self.connection === client else { return }
-                    self.cancel(.disconnected)
+                    self.failed(.disconnected)
                 }
             }
             client.interruptionHandler = interrupted
@@ -65,70 +73,114 @@ final class FanChannel {
         return client.remoteObjectProxyWithErrorHandler { [weak self, weak client] _ in
             DispatchQueue.main.async {
                 guard let self, let client, self.connection === client else { return }
-                self.cancel(.disconnected)
+                self.failed(.disconnected)
             }
         } as? FanService
     }
 
     func send(id: Int, rpm: Int?, finish: @escaping (FanResponse) -> Void) {
-        guard let remote = proxy() else { finish(.disconnected); return }
-        let request = Request(finish: finish)
+        requests.append(Request(id: id, rpm: rpm, finish: finish))
+        if requests.count == 1 { probe() }
+    }
+
+    private func probe(retrying: Bool = false) {
+        guard let request = requests.first else { return }
+        guard let remote = proxy() else { cancel(.disconnected); return }
         let deadline = DispatchTime.now() + probeTimeout
-        wait(id, request, until: deadline)
-        remote.inspect(id) { [weak self] code, actual, minimum, maximum, target in
+        let token = wait(retrying ? .retry : .probe, until: deadline)
+        remote.inspect(request.id) { [weak self] code, actual, minimum, maximum, target in
             DispatchQueue.main.async {
-                guard let self, self.requests[id]?.token == request.token else { return }
-                guard DispatchTime.now() < deadline else { self.cancel(.timedOut); return }
+                guard let self, self.token == token else { return }
+                guard DispatchTime.now() < deadline else { self.failed(.timedOut); return }
+                self.hasReply = true
                 let result = FanResult(rawValue: code) ?? .unavailable
-                guard result == .applied else {
-                    self.complete(id, request, .result(result))
-                    return
-                }
-                if let rpm {
-                    self.apply(id, rpm: rpm, finish: finish)
+                if result != .applied {
+                    self.complete(.result(result))
+                } else if let rpm = request.rpm {
+                    self.apply(request.id, rpm: rpm)
                 } else {
                     let status = FanStatus(rpm: actual, minimum: minimum, maximum: maximum, target: target)
-                    self.complete(id, request, .status(status))
+                    self.complete(.status(status))
                 }
             }
         }
     }
 
-    private func apply(_ id: Int, rpm: Int, finish: @escaping (FanResponse) -> Void) {
+    private func apply(_ id: Int, rpm: Int) {
         guard let remote = proxy() else { cancel(.disconnected); return }
-        let request = Request(finish: finish)
         let deadline = DispatchTime.now() + writeTimeout
-        wait(id, request, until: deadline)
+        let token = wait(.write, until: deadline)
         remote.apply(id, rpm: rpm, deadline: deadline.uptimeNanoseconds) { [weak self] code in
             DispatchQueue.main.async {
-                self?.complete(id, request, .result(FanResult(rawValue: code) ?? .unavailable))
+                guard let self, self.token == token else { return }
+                guard DispatchTime.now() < deadline else { self.cancel(.timedOut); return }
+                self.complete(.result(FanResult(rawValue: code) ?? .unavailable))
             }
         }
     }
 
-    private func wait(_ id: Int, _ request: Request, until deadline: DispatchTime) {
-        requests[id] = request
-        let token = request.token
+    private func wait(_ phase: Phase, until deadline: DispatchTime) -> UUID {
+        self.phase = phase
+        let token = UUID()
+        self.token = token
         DispatchQueue.main.asyncAfter(deadline: deadline) { [weak self] in
-            if self?.requests[id]?.token == token { self?.cancel(.timedOut) }
+            if self?.token == token { self?.failed(.timedOut) }
+        }
+        return token
+    }
+
+    // Retry only a read. A lost write reply does not mean the fan ignored it.
+    private func failed(_ response: FanResponse) {
+        guard phase == .probe, !requests.isEmpty else { cancel(response); return }
+        switch response {
+        case .disconnected:
+            // A previous session may still be returning its fans to the system.
+            closeConnection()
+            let token = UUID()
+            self.token = token
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(150)) { [weak self] in
+                if self?.token == token { self?.probe(retrying: true) }
+            }
+        case .timedOut:
+            // An approved registration can still reference the previous build.
+            guard !hasReply, let repair else { cancel(response); return }
+            closeConnection()
+            let token = wait(.recovering, until: .now() + .seconds(6))
+            Task { @MainActor [weak self] in
+                guard self?.token == token else { return }
+                let ready = await repair()
+                guard let self, self.token == token else { return }
+                if ready { self.probe(retrying: true) }
+                else { self.cancel(response) }
+            }
+        default:
+            cancel(response)
         }
     }
 
-    private func complete(_ id: Int, _ request: Request, _ response: FanResponse) {
-        guard requests[id]?.token == request.token else { return }
-        requests[id] = nil
-        request.finish(response)
+    private func complete(_ response: FanResponse) {
+        let token = UUID()
+        self.token = token
+        let completed = requests.removeFirst()
+        completed.finish(response)
+        if self.token == token { probe() }
     }
 
     private func cancel(_ response: FanResponse) {
-        let callbacks = requests.values
+        let cancelled = requests
         disconnect()
-        for request in callbacks { request.finish(response) }
+        for request in cancelled { request.finish(response) }
+    }
+
+    private func closeConnection() {
+        connection?.invalidate()
+        connection = nil
+        hasReply = false
     }
 
     func disconnect() {
-        connection?.invalidate()
-        connection = nil
+        token = UUID()
+        closeConnection()
         requests.removeAll()
     }
 
@@ -145,12 +197,22 @@ enum FanRegistration {
         let daemon = service
         let status = daemon.status
         if status == .requiresApproval { return }
-        if replacing && status == .enabled { try await daemon.unregister() }
+        let removed = replacing && status == .enabled
+        if removed { try await daemon.unregister() }
+        try await register(afterRemoval: removed, status: { daemon.status }, submit: daemon.register)
+    }
+
+    static func register(afterRemoval: Bool, status: () -> SMAppService.Status, submit: () throws -> Void) async throws {
         do {
-            try daemon.register()
+            try submit()
         } catch {
-            // A new daemon may be registered but still awaiting approval in System Settings.
-            if daemon.status != .requiresApproval { throw error }
+            // The previous launch item can still be retiring when unregister returns.
+            if status() == .requiresApproval { return }
+            guard afterRemoval, status() == .notRegistered else { throw error }
+            try await Task.sleep(nanoseconds: 500_000_000)
+            guard status() == .notRegistered else { return }
+            do { try submit() }
+            catch { if status() != .requiresApproval { throw error } }
         }
     }
 
@@ -203,7 +265,19 @@ final class FanControl: ObservableObject {
     private let channel: FanChannel
     private lazy var requirement = FanServiceIdentity.requirement(for: FanServiceIdentity.helper)
 
-    init(channel: FanChannel = FanChannel()) { self.channel = channel }
+    init(channel: FanChannel = FanChannel(repair: FanControl.repairIfEnabled)) {
+        self.channel = channel
+    }
+
+    @MainActor private static func repairIfEnabled() async -> Bool {
+        guard #available(macOS 13, *), FanRegistration.service.status == .enabled else { return false }
+        do {
+            try await FanRegistration.install(replacing: true)
+            return FanRegistration.service.status == .enabled
+        } catch {
+            return false
+        }
+    }
 
     func refresh() {
         guard #available(macOS 13, *) else { access = .unsupported; return }
@@ -258,6 +332,7 @@ final class FanControl: ObservableObject {
     func set(_ fan: Fan, rpm: Int?) {
         guard !registering, !isPending(fan) else { return }
         error = nil
+        needsRepair = false
         let target = rpm ?? FanServiceIdentity.automatic
         pending[fan.id] = target
         channel.send(id: fan.id, rpm: target) { [weak self] response in
@@ -267,12 +342,16 @@ final class FanControl: ObservableObject {
             case .result(.applied):
                 self.confirmed[fan.id] = target
                 self.needsRepair = false
-            case .timedOut:
+            case .timedOut, .disconnected:
+                self.refresh()
                 self.needsRepair = true
-                self.error = "风扇服务响应超时，请重新注册后再试"
-            case .disconnected:
-                self.needsRepair = true
-                self.error = "风扇服务连接失败，请检查授权或重新注册"
+                if self.access == .approval {
+                    self.error = "请在系统设置中允许 mstats 在后台运行"
+                } else if case .timedOut = response {
+                    self.error = "风扇服务响应超时，请重新注册后再试"
+                } else {
+                    self.error = "风扇服务连接失败，请检查授权或重新注册"
+                }
             case .result(.invalid):
                 self.error = "\(fan.name)目标转速超出硬件范围"
             case .result(.modeRejected):

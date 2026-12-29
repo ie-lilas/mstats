@@ -32,8 +32,9 @@ private final class FanSession: NSObject, FanService {
                 reply(FanResult.expired.rawValue)
                 return
             }
-            let remaining = min((deadline - now) / 1_000_000, 5_000)
-            reply(Int(ms_fans_set(controller, id, rpm, UInt32(remaining))))
+            // The controller bounds the time it waits for macOS to release the fan.
+            let remaining = UInt32(clamping: (deadline - now) / 1_000_000)
+            reply(Int(ms_fans_set(controller, id, rpm, remaining)))
         }
     }
 

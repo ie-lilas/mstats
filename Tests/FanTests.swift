@@ -1,9 +1,37 @@
 import AppKit
 import Combine
+import ServiceManagement
 import SwiftUI
 import XCTest
 
 final class FanTests: XCTestCase {
+    func testRegistrationRetriesOnlyAfterRemovalWhileUnregistered() async throws {
+        var attempts = 0
+        try await FanRegistration.register(afterRemoval: true, status: { .notRegistered }) {
+            attempts += 1
+            if attempts == 1 { throw CocoaError(.fileWriteNoPermission) }
+        }
+        XCTAssertEqual(attempts, 2)
+
+        attempts = 0
+        try await FanRegistration.register(afterRemoval: true, status: { .requiresApproval }) {
+            attempts += 1
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        XCTAssertEqual(attempts, 1)
+
+        attempts = 0
+        do {
+            try await FanRegistration.register(afterRemoval: false, status: { .notRegistered }) {
+                attempts += 1
+                throw CocoaError(.fileWriteNoPermission)
+            }
+            XCTFail("The initial registration error should be reported")
+        } catch {
+            XCTAssertEqual(attempts, 1)
+        }
+    }
+
     func testAStoppedFanCanEnterManualMode() throws {
         let range = try XCTUnwrap(Fan.controlRange(minimum: 0, maximum: 4800))
         XCTAssertFalse(range.contains(0))
@@ -132,6 +160,125 @@ final class FanTests: XCTestCase {
     private let right = Fan(id: 1, name: "右风扇", rpm: 1200, range: 1000...4000, manualTarget: nil)
 
     @MainActor
+    private func send(_ channel: FanChannel, id: Int, rpm: Int?) async -> FanResponse? {
+        let done = expectation(description: "Fan \(id) response")
+        var result: FanResponse?
+        channel.send(id: id, rpm: rpm) { response in
+            result = response
+            done.fulfill()
+        }
+        await fulfillment(of: [done], timeout: 2)
+        return result
+    }
+
+    @MainActor
+    func testFirstProbeTimeoutRepairsAndProbesNewConnectionBeforeWriting() async {
+        let helper = FakeHelper(readDelay: .milliseconds(400))
+        var repairs = 0
+        let channel = helper.channel(repair: {
+            repairs += 1
+            XCTAssertTrue(helper.writes.isEmpty)
+            helper.readDelay = .seconds(0)
+            return true
+        })
+        let result = await send(channel, id: 0, rpm: 1800)
+        guard case .result(.applied)? = result else { return XCTFail("Repair did not restore control") }
+        XCTAssertEqual(repairs, 1)
+        XCTAssertEqual(helper.connections, 2)
+        XCTAssertEqual(helper.events, ["inspect 0", "inspect 0", "apply 0", "reply 0"])
+        XCTAssertEqual(helper.writes, [1800])
+    }
+
+    @MainActor
+    func testDeniedRepairAndSecondTimeoutNeverWriteOrRepairAgain() async {
+        for allowed in [false, true] {
+            let helper = FakeHelper(readDelay: .milliseconds(400))
+            var repairs = 0
+            let channel = helper.channel(repair: {
+                repairs += 1
+                return allowed
+            })
+            let result = await send(channel, id: 0, rpm: 1800)
+            guard case .timedOut? = result else { return XCTFail("Expected timeout") }
+            XCTAssertEqual(repairs, 1)
+            XCTAssertEqual(helper.connections, allowed ? 2 : 1)
+            XCTAssertTrue(helper.writes.isEmpty)
+        }
+    }
+
+    @MainActor
+    func testEstablishedConnectionDoesNotRepairOnLaterProbeTimeout() async {
+        let helper = FakeHelper()
+        let channel = helper.channel(repair: { XCTFail("Unexpected repair"); return false })
+        let first = await send(channel, id: 0, rpm: nil)
+        guard case .status? = first else { return XCTFail("Initial probe failed") }
+        helper.readDelay = .milliseconds(400)
+        let second = await send(channel, id: 1, rpm: 1900)
+        guard case .timedOut? = second else { return XCTFail("Expected timeout") }
+        XCTAssertEqual(helper.events, ["inspect 0", "inspect 1"])
+        XCTAssertTrue(helper.writes.isEmpty)
+    }
+
+    @MainActor
+    func testRejectedFirstConnectionRetriesProbeWithoutRepairing() async {
+        let helper = FakeHelper(rejectFirstConnection: true)
+        let channel = helper.channel(repair: { XCTFail("Unexpected repair"); return false })
+        let result = await send(channel, id: 1, rpm: 1900)
+        guard case .result(.applied)? = result else { return XCTFail("Reconnect failed") }
+        XCTAssertEqual(helper.connections, 2)
+        XCTAssertEqual(helper.events, ["inspect 1", "apply 1", "reply 1"])
+        XCTAssertEqual(helper.writes, [1900])
+    }
+
+    @MainActor
+    func testSecondFanWaitsForFirstWriteBeforeStartingItsProbe() async {
+        let helper = FakeHelper(writeDelay: .milliseconds(320))
+        let channel = helper.channel(writeTimeout: .seconds(2))
+        let writing = expectation(description: "Left fan write started")
+        helper.onWrite = { id in if id == 0 { writing.fulfill() } }
+        let done = expectation(description: "Both writes confirmed")
+        done.expectedFulfillmentCount = 2
+        let finish: (FanResponse) -> Void = { response in
+            defer { done.fulfill() }
+            guard case .result(.applied) = response else { return XCTFail("Unexpected response: \(response)") }
+        }
+        channel.send(id: 0, rpm: 1700, finish: finish)
+        await fulfillment(of: [writing], timeout: 1)
+        channel.send(id: 1, rpm: 2100, finish: finish)
+        await fulfillment(of: [done], timeout: 3)
+        XCTAssertEqual(helper.events, ["inspect 0", "apply 0", "reply 0", "inspect 1", "apply 1", "reply 1"])
+        XCTAssertEqual(helper.writes, [1700, 2100])
+        XCTAssertEqual(helper.connections, 1)
+    }
+
+    @MainActor
+    func testDisconnectDuringRepairCancelsBothFansEvenIfRepairLaterSucceeds() async {
+        let helper = FakeHelper(readDelay: .milliseconds(400))
+        let started = expectation(description: "Repair started")
+        var resume: CheckedContinuation<Bool, Never>?
+        let channel = helper.channel(repair: {
+            await withCheckedContinuation { continuation in
+                resume = continuation
+                started.fulfill()
+            }
+        })
+        let control = FanControl(channel: channel)
+        control.set(left, rpm: 1700)
+        control.set(right, rpm: 2100)
+        await fulfillment(of: [started], timeout: 2)
+        control.disconnect()
+        XCTAssertFalse(control.isPending(left))
+        XCTAssertFalse(control.isPending(right))
+        helper.readDelay = .seconds(0)
+        resume?.resume(returning: true)
+        let result = await send(channel, id: 0, rpm: 2400)
+        guard case .result(.applied)? = result else { return XCTFail("New request failed") }
+        XCTAssertEqual(helper.writes, [2400])
+        XCTAssertEqual(helper.events, ["inspect 0", "inspect 0", "apply 0", "reply 0"])
+        XCTAssertNil(control.error)
+    }
+
+    @MainActor
     func testUnavailableServiceReleasesBothFansAndNeverSendsLateWrites() async throws {
         let helper = FakeHelper(readDelay: .milliseconds(350))
         let control = FanControl(channel: helper.channel())
@@ -152,7 +299,7 @@ final class FanTests: XCTestCase {
     @MainActor
     func testLateWriteReplyCannotReplaceTimeoutOrRestartSpinner() async throws {
         let helper = FakeHelper(writeDelay: .milliseconds(360))
-        let control = FanControl(channel: helper.channel())
+        let control = FanControl(channel: helper.channel(repair: { XCTFail("Never replay a write"); return false }))
         control.set(left, rpm: 1700)
         try await Task.sleep(nanoseconds: 550_000_000)
         XCTAssertFalse(control.isPending(left))
@@ -224,16 +371,21 @@ final class FanTests: XCTestCase {
 // Run the real XPC protocol over an anonymous endpoint with no hardware access.
 private final class FakeHelper: NSObject, NSXPCListenerDelegate, FanService {
     private let listener = NSXPCListener.anonymous()
-    private let readDelay: DispatchTimeInterval
+    var readDelay: DispatchTimeInterval
     private let writeDelay: DispatchTimeInterval
     private let result: FanResult
+    private var rejectFirstConnection: Bool
+    var onWrite: ((Int) -> Void)?
+    private(set) var connections = 0
+    private(set) var events = [String]()
     private(set) var writes = [Int]()
 
     init(readDelay: DispatchTimeInterval = .seconds(0), writeDelay: DispatchTimeInterval = .seconds(0),
-         result: FanResult = .applied) {
+         result: FanResult = .applied, rejectFirstConnection: Bool = false) {
         self.readDelay = readDelay
         self.writeDelay = writeDelay
         self.result = result
+        self.rejectFirstConnection = rejectFirstConnection
         super.init()
         listener.delegate = self
         listener.resume()
@@ -241,13 +393,19 @@ private final class FakeHelper: NSObject, NSXPCListenerDelegate, FanService {
 
     deinit { listener.invalidate() }
 
-    func channel() -> FanChannel {
-        FanChannel(probeTimeout: .milliseconds(140), writeTimeout: .milliseconds(160)) {
-            NSXPCConnection(listenerEndpoint: self.listener.endpoint)
+    func channel(writeTimeout: DispatchTimeInterval = .milliseconds(160),
+                 repair: (@MainActor () async -> Bool)? = nil) -> FanChannel {
+        FanChannel(probeTimeout: .milliseconds(140), writeTimeout: writeTimeout, repair: repair) {
+            self.connections += 1
+            return NSXPCConnection(listenerEndpoint: self.listener.endpoint)
         }
     }
 
     func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
+        if rejectFirstConnection {
+            rejectFirstConnection = false
+            return false
+        }
         connection.exportedInterface = NSXPCInterface(with: FanService.self)
         connection.exportedObject = self
         connection.resume()
@@ -255,15 +413,23 @@ private final class FakeHelper: NSObject, NSXPCListenerDelegate, FanService {
     }
 
     func inspect(_ id: Int, reply: @escaping (Int, Int, Int, Int, Int) -> Void) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + readDelay) {
-            reply(FanResult.applied.rawValue, 1100, 1000, 4000, -1)
+        DispatchQueue.main.async {
+            self.events.append("inspect \(id)")
+            DispatchQueue.main.asyncAfter(deadline: .now() + self.readDelay) {
+                reply(FanResult.applied.rawValue, 1100, 1000, 4000, -1)
+            }
         }
     }
 
     func apply(_ id: Int, rpm: Int, deadline: UInt64, reply: @escaping (Int) -> Void) {
         DispatchQueue.main.async {
+            self.events.append("apply \(id)")
             self.writes.append(rpm)
-            DispatchQueue.main.asyncAfter(deadline: .now() + self.writeDelay) { reply(self.result.rawValue) }
+            self.onWrite?(id)
+            DispatchQueue.main.asyncAfter(deadline: .now() + self.writeDelay) {
+                self.events.append("reply \(id)")
+                reply(self.result.rawValue)
+            }
         }
     }
 }
