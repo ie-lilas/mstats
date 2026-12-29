@@ -38,7 +38,7 @@ final class FanChannel {
     private var token = UUID()
 
     init(probeTimeout: DispatchTimeInterval = .milliseconds(2500),
-         writeTimeout: DispatchTimeInterval = .seconds(22),
+         writeTimeout: DispatchTimeInterval = .seconds(23),
          repair: (@MainActor () async -> Bool)? = nil,
          connect: @escaping () -> NSXPCConnection? = FanChannel.systemConnection) {
         self.probeTimeout = probeTimeout

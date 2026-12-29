@@ -4,7 +4,7 @@
 
 用 Swift 和 Rust 编写的 Apple 芯片 Mac 菜单栏监视器。平时只显示网速，点一下就能查看 CPU、GPU、内存、网络和功耗。
 
-**[下载 mstats 1.1.3](https://github.com/ie-lilas/mstats/releases/download/v1.1.3/mstats-1.1.3-macos-arm64.zip)** · [版本说明与校验值](https://github.com/ie-lilas/mstats/releases/latest) · [从源码构建](docs/guide.md#开发)
+**[下载 mstats 1.1.4](https://github.com/ie-lilas/mstats/releases/download/v1.1.4/mstats-1.1.4-macos-arm64.zip)** · [版本说明与校验值](https://github.com/ie-lilas/mstats/releases/latest) · [从源码构建](docs/guide.md#开发)
 
 支持 macOS 12 及以上版本。解压后将 `mstats.app` 拖到「应用程序」并打开。发布包使用本地签名，未经 Apple 公证。
 

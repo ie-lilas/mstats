@@ -48,7 +48,7 @@ trait Hardware {
     fn set_mode(&mut self, index: usize, manual: bool) -> Result<(), SmcError>;
     fn set_override(&mut self, enabled: bool) -> bool;
     fn set_target(&mut self, index: usize, rpm: u32) -> bool;
-    fn pause(millis: u64);
+    fn pause(&mut self, millis: u64);
 }
 struct Fans {
     smc: Smc,
@@ -81,7 +81,7 @@ impl Hardware for Fans {
     fn set_target(&mut self, index: usize, rpm: u32) -> bool {
         self.smc.target(index, rpm)
     }
-    fn pause(millis: u64) {
+    fn pause(&mut self, millis: u64) {
         thread::sleep(Duration::from_millis(millis))
     }
 }
@@ -239,6 +239,7 @@ impl<H: Hardware> Controller<H> {
         mut cancelled: impl FnMut() -> bool,
     ) -> Result<(), FanResult> {
         let until = deadline.min(Instant::now() + Duration::from_millis(CONTROL_TIMEOUT_MS.into()));
+        let mut requested_handoff = false;
         for attempt in 0..=MODE_ATTEMPTS {
             if Instant::now() >= until {
                 return Err(FanResult::Expired);
@@ -251,11 +252,16 @@ impl<H: Hardware> Controller<H> {
                 Err(SmcError::Rejected) => return Err(FanResult::ModeRejected),
                 Err(SmcError::Busy) => {}
             }
-            // A stopped M4 Max fan may remain busy while macOS moves from system to auto.
-            if self.hardware.mode(index) == Some(3.) && self.hardware.value("Ftst") != Some(1.) {
-                self.unlock()?;
-            } else if attempt < MODE_ATTEMPTS {
-                H::pause(MODE_POLL_MS);
+            // Ftst readback can lag behind an accepted write. Request the handoff once
+            // and pace every busy response, including the first one after the request.
+            if !requested_handoff && self.hardware.mode(index) == Some(3.) {
+                if self.hardware.value("Ftst") != Some(1.) {
+                    self.unlock()?;
+                }
+                requested_handoff = true;
+            }
+            if attempt < MODE_ATTEMPTS {
+                self.hardware.pause(MODE_POLL_MS);
             }
         }
         Err(FanResult::ModeRejected)
@@ -303,10 +309,13 @@ impl<H: Hardware> Controller<H> {
         if !self.owns_override || (!self.controlled.is_empty() && !disconnecting) {
             return Ok(());
         }
-        let until = Instant::now() + Duration::from_millis(300);
-        if !self.retry(until, 5, 50, |hw| {
-            hw.set_override(false);
-            hw.value("Ftst") == Some(0.)
+        let until = Instant::now() + Duration::from_secs(2);
+        let mut accepted = false;
+        if !self.retry(until, 21, MODE_POLL_MS, |hw| {
+            if !accepted {
+                accepted = hw.set_override(false);
+            }
+            accepted && hw.value("Ftst") == Some(0.)
         }) {
             return Err(FanResult::RestoreFailed);
         }
@@ -329,7 +338,7 @@ impl<H: Hardware> Controller<H> {
                 return true;
             }
             if attempt + 1 < attempts {
-                H::pause(delay);
+                self.hardware.pause(delay);
             }
         }
         false
@@ -397,6 +406,7 @@ mod tests {
         ignore_writes: bool,
         mode_attempts: usize,
         busy_attempts: usize,
+        paused_ms: u64,
         reject_mode: bool,
         reject_restore: bool,
         busy_restore: bool,
@@ -465,7 +475,9 @@ mod tests {
             }
             true
         }
-        fn pause(_: u64) {}
+        fn pause(&mut self, millis: u64) {
+            self.paused_ms += millis;
+        }
     }
     fn mock() -> Controller<Fake> {
         Controller::new(Fake {
@@ -680,6 +692,18 @@ mod tests {
     }
 
     #[test]
+    fn pending_handoff_does_not_exhaust_the_budget_before_ftst_is_visible() {
+        let mut c = mock();
+        c.hardware.override_mode = Some(false);
+        c.hardware.ignore_writes = true;
+        c.hardware.stopped = true;
+        let result = c.apply(0, || 3100, Instant::now() + Duration::from_secs(18));
+        assert_eq!(result, Err(FanResult::ModeRejected));
+        assert_eq!(c.hardware.writes, ["override true", "override false"]);
+        assert_eq!(c.hardware.paused_ms, u64::from(CONTROL_TIMEOUT_MS));
+    }
+
+    #[test]
     fn system_can_take_more_than_five_seconds_to_yield_a_stopped_fan() {
         let mut c = mock();
         c.hardware.idle_mode = 3;
@@ -688,6 +712,7 @@ mod tests {
         c.hardware.busy_attempts = 72;
         assert!(c.set(0, 3000));
         assert_eq!(c.hardware.mode_attempts, 73);
+        assert_eq!(c.hardware.paused_ms, 7200);
         assert_eq!(c.hardware.target[0], Some(3000));
         c.restore_all();
         assert_eq!(c.hardware.override_mode, Some(false));
